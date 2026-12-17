@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
+import { Profiler } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
 import {
@@ -1039,6 +1040,314 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     await waitFor(() => {
       expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('mimics-01');
     });
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('resets zoom badge and cursor cleanly across Low -> Med -> Low, Low -> IHC -> H&E, and image error retry (QA bug #1)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img')).toBeInTheDocument();
+    });
+
+    // 1) Low (zoomed) -> Medium -> Low must reset zoom badge to 1.0x and cursor-zoom-in
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('2.3×');
+    expect(screen.getByTestId('slide-viewport')).toHaveClass('cursor-grab');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Medium 10×' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+    expect(screen.getByTestId('slide-viewport')).toHaveClass('cursor-zoom-in');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Low 2×–4×' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+    expect(screen.getByTestId('slide-viewport')).toHaveClass('cursor-zoom-in');
+    expect(screen.getByTestId('slide-transform-layer').style.transform).toMatch(
+      /^translate3d\(0px, 0px, 0(?:px)?\) scale\(1\)$/,
+    );
+
+    // 2) Low (zoomed) -> Order IHC -> Back to H&E must reset zoom badge to 1.0x
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.5×');
+
+    fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('IHC · p63');
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to H&E/i }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+    expect(screen.getByTestId('slide-viewport')).toHaveClass('cursor-zoom-in');
+
+    // 3) Image Error disables zoom controls and Retry Image resets cleanly to 1.0x
+    fireEvent.error(screen.getByRole('img'));
+    expect(screen.getByTestId('slide-image-error-state')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeDisabled();
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Image' }));
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('exits CSS fullscreen on window Escape even after closing Attribution popover via × drops focus to body (QA bug #2)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img')).toBeInTheDocument();
+    });
+
+    const viewerRoot = screen.getByTestId('slide-viewer-root');
+    fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    expect(viewerRoot).toHaveAttribute('data-fullscreen', 'true');
+
+    // Open attribution popover, then close via × (unmounts focused button -> focus moves to document.body)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Slide attribution and license' }),
+    );
+    expect(screen.getByTestId('attribution-popover')).toBeInTheDocument();
+
+    const closeAttrBtn = screen.getByRole('button', { name: 'Close attribution' });
+    closeAttrBtn.focus();
+    fireEvent.click(closeAttrBtn);
+    expect(screen.queryByTestId('attribution-popover')).not.toBeInTheDocument();
+
+    // Pressing Escape on window/body must exit CSS fullscreen cleanly
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(viewerRoot).toHaveAttribute('data-fullscreen', 'false');
+
+    // Pressing Escape when both CSS fullscreen & attribution are open closes attribution first, then fullscreen
+    fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Slide attribution and license' }),
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('attribution-popover')).not.toBeInTheDocument();
+    expect(viewerRoot).toHaveAttribute('data-fullscreen', 'true');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(viewerRoot).toHaveAttribute('data-fullscreen', 'false');
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('never flashes slide-empty-pack-state on Render 1 or uncached category switch and performs 1 single initial fetch with 0 aborts (QA bugs #3 & #4)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const papDeferred = createDeferred<Response>();
+    const invDeferred = createDeferred<Response>();
+    const fetchedUrls: string[] = [];
+    let abortedCount = 0;
+
+    const spyFetch: FetchLike = async (url, init) => {
+      fetchedUrls.push(url);
+      init?.signal?.addEventListener('abort', () => {
+        abortedCount += 1;
+      });
+      if (url === '/packs/papillary.json') {
+        return papDeferred.promise;
+      }
+      if (url === '/packs/invasive-special.json') {
+        return invDeferred.promise;
+      }
+      return new Response('Not Found', { status: 404 });
+    };
+
+    const loader = createPackLoader({
+      fetch: spyFetch,
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    const commitObservedEmptyPackState: boolean[] = [];
+
+    render(
+      <Profiler
+        id="app-render-probe"
+        onRender={() => {
+          commitObservedEmptyPackState.push(
+            document.querySelector('[data-testid="slide-empty-pack-state"]') !== null,
+          );
+        }}
+      >
+        <App progressStore={store} packLoader={loader} baseUrl="/" />
+      </Profiler>,
+    );
+
+    // Commit 1 and all pending commits must show loading state, NEVER slide-empty-pack-state
+    expect(screen.getByTestId('slide-loading-state')).toBeInTheDocument();
+    expect(commitObservedEmptyPackState).not.toContain(true);
+
+    papDeferred.resolve(
+      new Response(JSON.stringify(makeRichPack('papillary')), { status: 200 }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
+    });
+
+    // Already-hydrated store mount must fire exactly 1 initial pack fetch with 0 aborts
+    expect(fetchedUrls).toEqual(['/packs/papillary.json']);
+    expect(abortedCount).toBe(0);
+    expect(commitObservedEmptyPackState).not.toContain(true);
+
+    // Uncached category switch must also show loading state, NEVER flash slide-empty-pack-state
+    fireEvent.click(screen.getByRole('button', { name: 'Category Map' }));
+    fireEvent.click(
+      within(screen.getByTestId('category-card-invasive-special')).getByRole(
+        'button',
+        { name: 'Open Category' },
+      ),
+    );
+
+    expect(screen.getByTestId('slide-loading-state')).toBeInTheDocument();
+    expect(commitObservedEmptyPackState).not.toContain(true);
+
+    invDeferred.resolve(
+      new Response(JSON.stringify(makeRichPack('invasive-special')), { status: 200 }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent(
+        'invasive-special-01',
+      );
+    });
+    expect(commitObservedEmptyPackState).not.toContain(true);
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('resets ladder/H&E across empty-filter round-trip and clears retry forceRefresh after success (QA minor edges)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+
+    const coreOnlyMimics = makeRichPack('mimics');
+    coreOnlyMimics.cases = coreOnlyMimics.cases.filter((c) => c.difficulty === 'core');
+    const papPack = makeRichPack('papillary');
+
+    let allowMimics = false;
+    let mimicsFetchCount = 0;
+
+    const loader = createPackLoader({
+      fetch: async (url) => {
+        if (url === '/packs/mimics.json') {
+          mimicsFetchCount += 1;
+          if (!allowMimics) {
+            return new Response('Not Found', { status: 404 });
+          }
+          return new Response(JSON.stringify(coreOnlyMimics), { status: 200 });
+        }
+        if (url === '/packs/papillary.json') {
+          return new Response(JSON.stringify(papPack), { status: 200 });
+        }
+        return new Response('Not Found', { status: 404 });
+      },
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    // Initial 404 -> Retry -> succeeds
+    await waitFor(() => {
+      expect(screen.getByTestId('slide-empty-pack-state')).toBeInTheDocument();
+    });
+    expect(mimicsFetchCount).toBe(1);
+
+    allowMimics = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('mimics-01');
+    });
+    expect(mimicsFetchCount).toBe(2);
+
+    // Switch to papillary, then back to mimics -> must use memory cache (no sticky forceRefresh)
+    fireEvent.click(screen.getByRole('button', { name: 'Category Map' }));
+    fireEvent.click(
+      within(screen.getByTestId('category-card-papillary')).getByRole('button', {
+        name: 'Open Category',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Category Map' }));
+    fireEvent.click(
+      within(screen.getByTestId('category-card-mimics')).getByRole('button', {
+        name: 'Open Category',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('mimics-01');
+    });
+    expect(mimicsFetchCount).toBe(2);
+
+    // Empty-filter round-trip: advance to Step 4 viewing IHC -> Consult & Rare (0 cases) -> Show All Cases -> resets to Step 0 + H&E
+    fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('IHC · p63');
+    fireEvent.click(screen.getByRole('button', { name: /Sign-Out Diagnosis/i }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 4/4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Consult & Rare' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('slide-empty-filter-state')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show All Cases' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('mimics-01');
+    });
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 0/4');
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('H&E · Low');
 
     store.dispose();
     loader.dispose();

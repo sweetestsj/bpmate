@@ -77,6 +77,15 @@ function createDefaultCaseUiState(caseId = ''): CaseUiState {
   };
 }
 
+function areSnapshotsEqual(a: PackLoaderSnapshot, b: PackLoaderSnapshot): boolean {
+  return (
+    a.activeCategory === b.activeCategory &&
+    a.currentPack === b.currentPack &&
+    a.loading === b.loading &&
+    a.error === b.error
+  );
+}
+
 export function App({ progressStore, packLoader, baseUrl }: AppProps) {
   const [services, setServices] = useState<ActiveServices | null>(() => {
     if (progressStore && packLoader) {
@@ -104,25 +113,29 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
         },
   );
 
+  const [settledFailure, setSettledFailure] = useState<{
+    category: CategoryId;
+    error: string;
+  } | null>(null);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
   const [caseResetNonce, setCaseResetNonce] = useState(0);
   const [caseUiState, setCaseUiState] = useState<CaseUiState>(() =>
     createDefaultCaseUiState(),
   );
-  const [retryRequest, setRetryRequest] = useState<{
-    category: CategoryId;
-    nonce: number;
-  } | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [retryingCategory, setRetryingCategory] = useState<CategoryId | null>(null);
 
   const [categoryMapOpen, setCategoryMapOpen] = useState(false);
   const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
 
   const packRequestGuardRef = useRef(createGenerationGuard());
+  const pendingForceRefreshCategoryRef = useRef<CategoryId | null>(null);
   const pendingCaseTargetRef = useRef<{
     category: CategoryId;
     caseId: string;
   } | null>(null);
   const activeCategoryRef = useRef<CategoryId>(storeView.state.settings.activeCategory);
+  const activeCaseRef = useRef<PathologyCase | null>(null);
 
   useEffect(() => {
     activeCategoryRef.current = storeView.state.settings.activeCategory;
@@ -139,27 +152,70 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
 
     const unsubscribeStore = store.subscribe((nextState, isHydrated) => {
       if (cancelled) return;
-      setStoreView({ hydrated: isHydrated, state: nextState });
+      setStoreView((prev) => {
+        const currentCase = activeCaseRef.current;
+        if (
+          currentCase &&
+          (nextState.settings.activeCategory !== prev.state.settings.activeCategory ||
+            (nextState.settings.difficultyFilter !== prev.state.settings.difficultyFilter &&
+              nextState.settings.difficultyFilter !== 'all' &&
+              currentCase.difficulty !== nextState.settings.difficultyFilter))
+        ) {
+          setCaseUiState(createDefaultCaseUiState());
+          setCaseResetNonce((n) => n + 1);
+        }
+        if (prev.hydrated === isHydrated && prev.state === nextState) {
+          return prev;
+        }
+        return { hydrated: isHydrated, state: nextState };
+      });
     });
 
     const unsubscribeLoader = loader.subscribe((nextSnapshot) => {
       if (cancelled) return;
-      setPackSnapshot(nextSnapshot);
+      setPackSnapshot((prev) =>
+        areSnapshotsEqual(prev, nextSnapshot) ? prev : nextSnapshot,
+      );
     });
 
     const syncServicesAndHydrate = async () => {
       if (!store.isHydrated()) {
         const hydratedState = await store.hydrate();
         if (cancelled) return;
-        setServices({ store, loader });
-        setStoreView({ hydrated: store.isHydrated(), state: hydratedState });
-        setPackSnapshot(loader.getSnapshot());
+        setServices((prev) =>
+          prev && prev.store === store && prev.loader === loader
+            ? prev
+            : { store, loader },
+        );
+        const nowHydrated = store.isHydrated();
+        setStoreView((prev) =>
+          prev.hydrated === nowHydrated && prev.state === hydratedState
+            ? prev
+            : { hydrated: nowHydrated, state: hydratedState },
+        );
+        const nextSnap = loader.getSnapshot();
+        setPackSnapshot((prev) =>
+          areSnapshotsEqual(prev, nextSnap) ? prev : nextSnap,
+        );
         return;
       }
+
       if (cancelled) return;
-      setServices({ store, loader });
-      setStoreView({ hydrated: true, state: store.getState() });
-      setPackSnapshot(loader.getSnapshot());
+      setServices((prev) =>
+        prev && prev.store === store && prev.loader === loader
+          ? prev
+          : { store, loader },
+      );
+      const currentState = store.getState();
+      setStoreView((prev) =>
+        prev.hydrated && prev.state === currentState
+          ? prev
+          : { hydrated: true, state: currentState },
+      );
+      const nextSnap = loader.getSnapshot();
+      setPackSnapshot((prev) =>
+        areSnapshotsEqual(prev, nextSnap) ? prev : nextSnap,
+      );
     };
 
     void syncServicesAndHydrate();
@@ -189,18 +245,33 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
     let cancelled = false;
     const guard = packRequestGuardRef.current;
     const gen = guard.next();
-    const forceRefresh =
-      retryRequest !== null &&
-      retryRequest.category === activeCategory &&
-      retryRequest.nonce > 0;
+    const forceRefresh = pendingForceRefreshCategoryRef.current === activeCategory;
 
     void services.loader
       .loadCategoryPack(activeCategory, { forceRefresh })
       .then((result) => {
+        if (pendingForceRefreshCategoryRef.current === activeCategory) {
+          pendingForceRefreshCategoryRef.current = null;
+        }
         if (cancelled || !guard.isCurrent(gen)) {
           return;
         }
-        if (result.ok && !result.stale && activeCategoryRef.current === result.pack.category) {
+
+        setRetryingCategory((prev) => (prev === activeCategory ? null : prev));
+
+        if (!result.ok) {
+          if (!result.stale) {
+            setSettledFailure({
+              category: activeCategory,
+              error: result.errors[0] ?? `Failed to load "${activeCategory}" pack`,
+            });
+          }
+          return;
+        }
+
+        setSettledFailure((prev) => (prev === null ? null : null));
+
+        if (!result.stale && activeCategoryRef.current === result.pack.category) {
           const pending = pendingCaseTargetRef.current;
           if (pending && pending.category === result.pack.category) {
             pendingCaseTargetRef.current = null;
@@ -215,7 +286,7 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
       cancelled = true;
       guard.invalidate();
     };
-  }, [storeView.hydrated, services, activeCategory, retryRequest]);
+  }, [storeView.hydrated, services, activeCategory, reloadTick]);
 
   const activeCategoryMeta =
     CATEGORY_META_BY_ID.get(activeCategory) ?? CATEGORIES[0]!;
@@ -250,6 +321,10 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
 
   const activeCase: PathologyCase | null =
     activeCaseIndex >= 0 ? (filteredCases[activeCaseIndex] ?? null) : null;
+
+  useEffect(() => {
+    activeCaseRef.current = activeCase;
+  }, [activeCase]);
 
   const sortedHeSlides = useMemo(
     () => (activeCase ? sortHeSlidesByPower(activeCase.heSlides) : []),
@@ -296,19 +371,33 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
   const handleSelectDifficulty = useCallback(
     (nextFilter: DifficultyFilter) => {
       if (!services) return;
+      const nextFiltered = currentPack
+        ? filterCasesByDifficulty(currentPack.cases, nextFilter)
+        : [];
+      const currentStillVisible =
+        activeCase !== null && nextFiltered.some((item) => item.id === activeCase.id);
+      if (!currentStillVisible) {
+        const nextId = nextFiltered[0]?.id ?? null;
+        setSelectedCaseId(nextId);
+        setCaseUiState(createDefaultCaseUiState(nextId ?? ''));
+        setCaseResetNonce((n) => n + 1);
+      }
       void services.store.updateSettings({ difficultyFilter: nextFilter });
     },
-    [services],
+    [activeCase, currentPack, services],
   );
 
   const handleSelectCategory = useCallback(
     (nextCategory: CategoryId) => {
       if (!services) return;
       pendingCaseTargetRef.current = null;
+      pendingForceRefreshCategoryRef.current = null;
       if (nextCategory === activeCategory) {
         setCategoryMapOpen(false);
         return;
       }
+      setSettledFailure(null);
+      setRetryingCategory(null);
       setSelectedCaseId(null);
       setCaseUiState(createDefaultCaseUiState());
       setCaseResetNonce((n) => n + 1);
@@ -353,6 +442,9 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
         category: targetCategory,
         caseId: targetCaseId,
       };
+      pendingForceRefreshCategoryRef.current = null;
+      setSettledFailure(null);
+      setRetryingCategory(null);
       setSelectedCaseId(targetCaseId);
       setCaseUiState(createDefaultCaseUiState(targetCaseId));
       setCaseResetNonce((n) => n + 1);
@@ -476,19 +568,17 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
       const nextCaseId = nextCase?.id ?? null;
 
       setSelectedCaseId(nextCaseId);
-      setCaseUiState(
-        createDefaultCaseUiState(nextCaseId ?? ''),
-      );
+      setCaseUiState(createDefaultCaseUiState(nextCaseId ?? ''));
       setCaseResetNonce((n) => n + 1);
     },
     [activeCase, activeCaseIndex, effectiveUi.ladder, filteredCases, services],
   );
 
   const handleRetryPack = useCallback(() => {
-    setRetryRequest((prev) => ({
-      category: activeCategory,
-      nonce: (prev?.category === activeCategory ? prev.nonce : 0) + 1,
-    }));
+    pendingForceRefreshCategoryRef.current = activeCategory;
+    setSettledFailure(null);
+    setRetryingCategory(activeCategory);
+    setReloadTick((n) => n + 1);
   }, [activeCategory]);
 
   const handleExportBackup = useCallback((): string => {
@@ -531,21 +621,34 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
     ? (activeCase.ihcSlides[effectiveUi.ihcIndex] ?? activeCase.ihcSlides[0] ?? null)
     : null;
 
-  const isLoadingActiveCategory =
-    packSnapshot.loading && packSnapshot.activeCategory === activeCategory;
-  const activePackError =
-    !currentPack && packSnapshot.activeCategory === activeCategory
+  const isRetryingActive = retryingCategory === activeCategory;
+  const snapshotErrorForActive =
+    !currentPack &&
+    !isRetryingActive &&
+    packSnapshot.activeCategory === activeCategory &&
+    !packSnapshot.loading &&
+    packSnapshot.error !== null
       ? packSnapshot.error
       : null;
+  const settledErrorForActive =
+    !currentPack && !isRetryingActive && settledFailure?.category === activeCategory
+      ? settledFailure.error
+      : null;
+  const activePackError = snapshotErrorForActive ?? settledErrorForActive;
+
+  // Never flash slide-empty-pack-state on Render 1 before loadCategoryPack settles for activeCategory
+  const isLoadingActiveCategory = !currentPack && activePackError === null;
 
   const emptyReason: 'no-pack' | 'empty-filter' | null =
-    !currentPack || currentPack.cases.length === 0
-      ? isLoadingActiveCategory
-        ? null
-        : 'no-pack'
-      : filteredCases.length === 0
-        ? 'empty-filter'
-        : null;
+    currentPack === null
+      ? activePackError !== null
+        ? 'no-pack'
+        : null
+      : currentPack.cases.length === 0
+        ? 'no-pack'
+        : filteredCases.length === 0
+          ? 'empty-filter'
+          : null;
 
   const difficultyLabel =
     DIFFICULTY_OPTIONS.find((d) => d.value === difficultyFilter)?.label ?? 'All';

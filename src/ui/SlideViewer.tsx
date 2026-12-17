@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
@@ -48,6 +49,37 @@ export interface SlideViewerProps {
   onShowAllDifficulty: () => void;
   onOpenCategoryMap: () => void;
   ladderExpanded?: boolean;
+}
+
+interface LocalZoomStore {
+  getSnapshot: () => number;
+  subscribe: (listener: () => void) => () => void;
+  setScale: (nextScale: number) => void;
+}
+
+function createLocalZoomStore(): LocalZoomStore {
+  let scale = MIN_SCALE;
+  const listeners = new Set<() => void>();
+
+  return {
+    getSnapshot: () => scale,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setScale: (nextScale: number) => {
+      const rounded = Number(nextScale.toFixed(2));
+      if (scale === rounded) {
+        return;
+      }
+      scale = rounded;
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    },
+  };
 }
 
 const ZOOM_STEP_FACTOR = 1.5;
@@ -95,6 +127,13 @@ export function SlideViewer({
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const lastTouchDoubleTapTsRef = useRef<number>(-1000);
 
+  const [zoomStore] = useState<LocalZoomStore>(() => createLocalZoomStore());
+  const displayScale = useSyncExternalStore(
+    zoomStore.subscribe,
+    zoomStore.getSnapshot,
+    zoomStore.getSnapshot,
+  );
+
   const showingIhc = activeSlideMode === 'ihc' && activeIhcSlide !== null;
   const activeHeSlide = heSlides[activeHeIndex] ?? heSlides[0] ?? null;
   const currentSlide = showingIhc ? activeIhcSlide : activeHeSlide;
@@ -102,28 +141,30 @@ export function SlideViewer({
     ? resolvePackAssetUrl(currentSlide.url, baseUrl)
     : '';
 
-  const [scaleState, setScaleState] = useState<{ url: string; scale: number }>({
-    url: '',
-    scale: MIN_SCALE,
-  });
-  const [attributionOpenUrl, setAttributionOpenUrl] = useState<string | null>(null);
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const [imageFailure, setImageFailure] = useState<{ url: string; attempt: number } | null>(
     null,
   );
-  const [retryAttempt, setRetryAttempt] = useState(0);
+  const [attributionOpenKey, setAttributionOpenKey] = useState<string | null>(null);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState(false);
 
   const isFullscreen = isNativeFullscreen || isCssFullscreen;
-  const displayScale = scaleState.url === resolvedSlideUrl ? scaleState.scale : MIN_SCALE;
-  const isZoomed = displayScale > MIN_SCALE + 0.01;
-  const showAttribution = Boolean(currentSlide && attributionOpenUrl === resolvedSlideUrl);
+  const slideStageKey = `${showingIhc ? 'ihc' : 'he'}:${
+    showingIhc ? (activeIhcSlide?.stain ?? 'ihc') : activeHeIndex
+  }:${resolvedSlideUrl}:${retryAttempt}`;
+
   const hasImageError = Boolean(
     currentSlide &&
       imageFailure &&
       imageFailure.url === resolvedSlideUrl &&
       imageFailure.attempt === retryAttempt,
   );
+  const canInteractWithImage = Boolean(
+    currentSlide && !hasImageError && emptyReason === null,
+  );
+  const isZoomed = canInteractWithImage && displayScale > MIN_SCALE + 0.01;
+  const showAttribution = Boolean(currentSlide && attributionOpenKey === slideStageKey);
 
   const getViewportSize = useCallback((): ViewportSize => {
     const el = viewportRef.current;
@@ -147,13 +188,17 @@ export function SlideViewer({
   }, []);
 
   const applyTransform = useCallback(
-    (candidate: ViewportTransform, forceSyncScale = false) => {
+    (candidate: ViewportTransform) => {
+      const stageEl = stageRef.current;
+      if (!stageEl) {
+        return;
+      }
+
       const viewport = getViewportSize();
       const clamped = clampTransform(candidate, viewport);
       const sig = transformSignature(clamped);
-      const stageEl = stageRef.current;
 
-      const nodeChanged = stageEl !== null && appliedNodeRef.current !== stageEl;
+      const nodeChanged = appliedNodeRef.current !== stageEl;
       const sigChanged = lastSignatureRef.current !== sig;
 
       if (!nodeChanged && !sigChanged) {
@@ -162,44 +207,37 @@ export function SlideViewer({
 
       transformRef.current = clamped;
       lastSignatureRef.current = sig;
+      stageEl.style.transform = formatCssTransform(clamped);
+      appliedNodeRef.current = stageEl;
 
-      if (stageEl) {
-        stageEl.style.transform = formatCssTransform(clamped);
-        appliedNodeRef.current = stageEl;
-      }
-
-      if (sigChanged || forceSyncScale) {
-        setScaleState((prev) => {
-          const roundedScale = Number(clamped.scale.toFixed(2));
-          if (prev.url === resolvedSlideUrl && prev.scale === roundedScale) {
-            return prev;
-          }
-          return { url: resolvedSlideUrl, scale: roundedScale };
-        });
-      }
+      zoomStore.setScale(clamped.scale);
     },
-    [getViewportSize, resolvedSlideUrl],
+    [getViewportSize, zoomStore],
   );
 
-  // Reset transform imperatively when switching slide URL or mounting stage node
+  // Reset transform, DOM style, and zoom badge/cursor synchronously before paint on slide switches or image retries
   useLayoutEffect(() => {
-    const stageEl = stageRef.current;
-    if (!stageEl || !resolvedSlideUrl) {
-      appliedNodeRef.current = null;
-      return;
-    }
     const identity = createViewportTransform();
     const sig = transformSignature(identity);
+    transformRef.current = identity;
+
+    const stageEl = stageRef.current;
+    if (!stageEl || !canInteractWithImage || !resolvedSlideUrl) {
+      appliedNodeRef.current = null;
+      lastSignatureRef.current = null;
+      zoomStore.setScale(MIN_SCALE);
+      return;
+    }
+
     const nodeChanged = appliedNodeRef.current !== stageEl;
     const sigChanged = lastSignatureRef.current !== sig;
-
     if (nodeChanged || sigChanged) {
-      transformRef.current = identity;
       lastSignatureRef.current = sig;
       stageEl.style.transform = formatCssTransform(identity);
       appliedNodeRef.current = stageEl;
     }
-  }, [resolvedSlideUrl, retryAttempt]);
+    zoomStore.setScale(MIN_SCALE);
+  }, [slideStageKey, canInteractWithImage, resolvedSlideUrl, zoomStore]);
 
   // Keep pan/scale clamped when viewport container resizes
   useEffect(() => {
@@ -208,19 +246,19 @@ export function SlideViewer({
       return;
     }
     const observer = new ResizeObserver(() => {
-      if (!stageRef.current) return;
+      if (!stageRef.current || !canInteractWithImage) return;
       const next = clampTransform(transformRef.current, getViewportSize());
       const sig = transformSignature(next);
       if (sig !== lastSignatureRef.current) {
         transformRef.current = next;
         lastSignatureRef.current = sig;
         stageRef.current.style.transform = formatCssTransform(next);
-        setScaleState({ url: resolvedSlideUrl, scale: Number(next.scale.toFixed(2)) });
+        zoomStore.setScale(next.scale);
       }
     });
     observer.observe(viewportEl);
     return () => observer.disconnect();
-  }, [getViewportSize, resolvedSlideUrl]);
+  }, [canInteractWithImage, getViewportSize, zoomStore]);
 
   // Sync native Fullscreen API state
   useEffect(() => {
@@ -233,6 +271,25 @@ export function SlideViewer({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
   }, []);
+
+  // Global Escape listener so closing Attribution via × (moving focus to document.body) never traps CSS fullscreen
+  useEffect(() => {
+    if (!isCssFullscreen && !showAttribution) {
+      return;
+    }
+    const handleWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showAttribution) {
+        setAttributionOpenKey(null);
+      } else if (isCssFullscreen) {
+        setIsCssFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleWindowKeyDown);
+    };
+  }, [isCssFullscreen, showAttribution]);
 
   const toLocalPoint = useCallback((clientX: number, clientY: number): ViewportPoint => {
     const el = viewportRef.current;
@@ -248,18 +305,22 @@ export function SlideViewer({
 
   const handleZoomByFactor = useCallback(
     (factor: number) => {
+      if (!canInteractWithImage) return;
       const viewport = getViewportSize();
       const center = { x: viewport.width / 2, y: viewport.height / 2 };
       const current = transformRef.current;
       const next = zoomAtPoint(current, current.scale * factor, center, viewport);
       applyTransform(next);
     },
-    [applyTransform, getViewportSize],
+    [applyTransform, canInteractWithImage, getViewportSize],
   );
 
   const handleResetZoom = useCallback(() => {
+    if (!canInteractWithImage) return;
     applyTransform(createViewportTransform());
-  }, [applyTransform]);
+    // Reconcile badge/cursor UI even if DOM transform was already identity
+    zoomStore.setScale(MIN_SCALE);
+  }, [applyTransform, canInteractWithImage, zoomStore]);
 
   const handleSelectPower = useCallback(
     (index: number) => {
@@ -324,7 +385,7 @@ export function SlideViewer({
 
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!currentSlide || hasImageError) return;
+      if (!canInteractWithImage) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       const pt = toLocalPoint(e.clientX, e.clientY);
@@ -357,11 +418,12 @@ export function SlideViewer({
         }
       }
     },
-    [currentSlide, hasImageError, toLocalPoint],
+    [canInteractWithImage, toLocalPoint],
   );
 
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!canInteractWithImage) return;
       const prev = activePointersRef.current.get(e.pointerId);
       if (!prev) return;
 
@@ -416,7 +478,7 @@ export function SlideViewer({
         }
       }
     },
-    [applyTransform, getViewportSize, toLocalPoint],
+    [applyTransform, canInteractWithImage, getViewportSize, toLocalPoint],
   );
 
   const finishPointer = useCallback(
@@ -436,7 +498,12 @@ export function SlideViewer({
         pinchDistanceRef.current = null;
       }
 
-      if (!cancelled && tracker && tracker.pointerId === e.pointerId) {
+      if (
+        canInteractWithImage &&
+        !cancelled &&
+        tracker &&
+        tracker.pointerId === e.pointerId
+      ) {
         const totalDx = tracker.lastX - tracker.startX;
         const totalDy = tracker.lastY - tracker.startY;
 
@@ -483,12 +550,12 @@ export function SlideViewer({
         swipeTrackRef.current = null;
       }
     },
-    [applyTransform, getViewportSize, handleCyclePower],
+    [applyTransform, canInteractWithImage, getViewportSize, handleCyclePower],
   );
 
   const handleDoubleClick = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>) => {
-      if (!currentSlide || hasImageError) return;
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!canInteractWithImage) return;
       if (
         lastTouchDoubleTapTsRef.current >= 0 &&
         Math.abs(e.timeStamp - lastTouchDoubleTapTsRef.current) < 400
@@ -499,12 +566,12 @@ export function SlideViewer({
       const toggled = doubleTapToggle(transformRef.current, point, getViewportSize());
       applyTransform(toggled);
     },
-    [applyTransform, currentSlide, getViewportSize, hasImageError, toLocalPoint],
+    [applyTransform, canInteractWithImage, getViewportSize, toLocalPoint],
   );
 
   const handleWheel = useCallback(
     (e: ReactWheelEvent<HTMLDivElement>) => {
-      if (!currentSlide || hasImageError || e.deltaY === 0) return;
+      if (!canInteractWithImage || e.deltaY === 0) return;
       const factor = e.deltaY < 0 ? WHEEL_ZOOM_FACTOR : 1 / WHEEL_ZOOM_FACTOR;
       const focal = toLocalPoint(e.clientX, e.clientY);
       const next = zoomAtPoint(
@@ -515,7 +582,7 @@ export function SlideViewer({
       );
       applyTransform(next);
     },
-    [applyTransform, currentSlide, getViewportSize, hasImageError, toLocalPoint],
+    [applyTransform, canInteractWithImage, getViewportSize, toLocalPoint],
   );
 
   const handleKeyDown = useCallback(
@@ -548,13 +615,6 @@ export function SlideViewer({
           e.preventDefault();
           void handleToggleFullscreen();
           break;
-        case 'Escape':
-          if (showAttribution) {
-            setAttributionOpenUrl(null);
-          } else if (isCssFullscreen) {
-            setIsCssFullscreen(false);
-          }
-          break;
       }
     },
     [
@@ -562,8 +622,6 @@ export function SlideViewer({
       handleResetZoom,
       handleToggleFullscreen,
       handleZoomByFactor,
-      isCssFullscreen,
-      showAttribution,
     ],
   );
 
@@ -574,10 +632,12 @@ export function SlideViewer({
       : 'relative h-[65dvh] min-h-[220px] max-h-[70dvh] shrink-0';
 
   const activePowerLabel = showingIhc
-    ? `IHC · ${activeIhcSlide.stain}`
+    ? `IHC · ${activeIhcSlide?.stain ?? 'IHC'}`
     : activeHeSlide
       ? `H&E · ${getHePowerLabel(activeHeSlide)}`
       : 'H&E Slide';
+
+  const effectiveBadgeScale = canInteractWithImage ? displayScale : MIN_SCALE;
 
   return (
     <section
@@ -601,7 +661,7 @@ export function SlideViewer({
         onWheel={handleWheel}
         style={{ touchAction: 'none' }}
         className={`relative h-full w-full overflow-hidden bg-[#121316] ${
-          currentSlide && !hasImageError
+          canInteractWithImage
             ? isZoomed
               ? 'cursor-grab active:cursor-grabbing'
               : 'cursor-zoom-in'
@@ -720,7 +780,7 @@ export function SlideViewer({
               src={resolvedSlideUrl}
               alt={
                 showingIhc
-                  ? `Immunohistochemistry slide stained for ${activeIhcSlide.stain}`
+                  ? `Immunohistochemistry slide stained for ${activeIhcSlide?.stain ?? 'IHC'}`
                   : `H&E breast histology slide (${getHePowerLabel(currentSlide as HeSlide)})`
               }
               width={currentSlide.width}
@@ -765,40 +825,43 @@ export function SlideViewer({
             <div className="pointer-events-auto flex items-center gap-1 rounded-md border border-[#2A2D34] bg-[#1A1C20]/90 p-0.5 backdrop-blur-xs">
               <span
                 data-testid="zoom-indicator"
-                aria-label={`Current zoom ${formatScaleBadge(displayScale)}`}
+                aria-label={`Current zoom ${formatScaleBadge(effectiveBadgeScale)}`}
                 className="px-2 text-xs font-semibold tabular-nums text-[#E5E7EB]"
               >
-                {formatScaleBadge(displayScale)}
+                {formatScaleBadge(effectiveBadgeScale)}
               </span>
               <button
                 type="button"
+                disabled={!canInteractWithImage}
                 onClick={() => handleZoomByFactor(1 / ZOOM_STEP_FACTOR)}
                 aria-label="Zoom out"
-                className="inline-flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-[#E5E7EB] hover:bg-[#2A2D34] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-[#E5E7EB] hover:bg-[#2A2D34] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
               >
                 −
               </button>
               <button
                 type="button"
+                disabled={!canInteractWithImage}
                 onClick={() => handleZoomByFactor(ZOOM_STEP_FACTOR)}
                 aria-label="Zoom in"
-                className="inline-flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-[#E5E7EB] hover:bg-[#2A2D34] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-[#E5E7EB] hover:bg-[#2A2D34] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
               >
                 +
               </button>
               <button
                 type="button"
+                disabled={!canInteractWithImage}
                 onClick={handleResetZoom}
                 aria-label="Reset zoom"
-                className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-[#9CA3AF] hover:bg-[#2A2D34] hover:text-[#E5E7EB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+                className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-[#9CA3AF] hover:bg-[#2A2D34] hover:text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
               >
                 Reset
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  setAttributionOpenUrl((prev) =>
-                    prev === resolvedSlideUrl ? null : resolvedSlideUrl,
+                  setAttributionOpenKey((prev) =>
+                    prev === slideStageKey ? null : slideStageKey,
                   )
                 }
                 aria-label="Slide attribution and license"
@@ -838,7 +901,7 @@ export function SlideViewer({
               </span>
               <button
                 type="button"
-                onClick={() => setAttributionOpenUrl(null)}
+                onClick={() => setAttributionOpenKey(null)}
                 aria-label="Close attribution"
                 className="rounded px-1.5 py-0.5 text-[#9CA3AF] hover:bg-[#2A2D34] hover:text-[#E5E7EB]"
               >
@@ -900,7 +963,7 @@ export function SlideViewer({
             </div>
           )}
 
-          {currentSlide && !isZoomed && heSlides.length > 1 && (
+          {canInteractWithImage && !isZoomed && heSlides.length > 1 && (
             <span className="hidden rounded border border-[#2A2D34] bg-[#1A1C20]/80 px-2 py-1 text-[11px] text-[#9CA3AF] sm:inline-block">
               Double-tap / pinch to zoom · ←/→ switch power
             </span>
