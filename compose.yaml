@@ -4,8 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: app
-      args:
-        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+      # Built-in Nginx serves at root `/` only; use `docker build --target builder --build-arg VITE_BASE_PATH=/bpmate/` for subpath static exports.
     ports:
       - "${BPMATE_PORT:-8080}:8080"
     read_only: true

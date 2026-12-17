@@ -65,8 +65,8 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
     - `.github/workflows/deploy.yml` configuration (triggers, Pages permissions, `concurrency: pages`, pack validation, `VITE_BASE_PATH=/bpmate/ npm run build`, and Pages upload/deploy actions).
 - `tests/runtime/docker-compose.test.ts`:
   - Verifies `.dockerignore` excludes `.git`, `node_modules`, `dist`, caches, and build artifacts without excluding source, pack/slide assets, or Docker files.
-  - Brace-parses `docker/nginx.conf` to verify port `8080`, `gzip` MIME coverage, `/healthz` (`200 text/plain "ok\n"`, `Cache-Control: no-store`), `public/_headers` cache parity across `/`, `/index.html`, `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`, `/packs/`, `/slides/`, `/assets/`, strict `try_files $uri =404;` on `/packs/`, `/slides/`, and `/assets/`, SPA fallback `try_files $uri $uri/ /index.html;` on `/`, and zero dropped security headers across every `location` block that sets `add_header`.
-  - Verifies multi-stage `Dockerfile` (`toolchain`, `dev`, `test`, `builder`, non-root `nginxinc/nginx-unprivileged:1.27-alpine` `app` + `HEALTHCHECK`), `compose.yaml` (`app`, `dev`, `test` services and `read_only` + `tmpfs` configuration), and `.github/workflows/ci.yml` `docker-smoke` checks.
+  - Brace-parses `docker/nginx.conf` to verify port `8080`, `absolute_redirect off;`, `gzip` MIME coverage, `/healthz` (`200 text/plain "ok\n"`, `Cache-Control: no-store`), `public/_headers` cache parity across `/`, `/index.html`, `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`, `/packs/`, `/slides/`, `/assets/`, `/icons/` (`max-age=86400`), strict `try_files $uri =404;` on `/packs/`, `/slides/`, `/assets/`, and `/icons/`, SPA fallback `try_files $uri $uri/ /index.html;` on `/`, and zero dropped security headers across every `location` block that sets `add_header`.
+  - Verifies multi-stage `Dockerfile` (`toolchain`, `dev`, `test`, `builder` with root-vs-subpath `VITE_BASE_PATH` documentation, non-root `nginxinc/nginx-unprivileged:1.27-alpine` `app` + `HEALTHCHECK`), `compose.yaml` (`app`, `dev`, `test` services and `read_only` + `tmpfs` configuration), and `.github/workflows/ci.yml` `docker-smoke` checks.
 
 ## 3. Continuous Integration & Deployment (`.github/workflows/ci.yml` & `.github/workflows/deploy.yml`)
 
@@ -85,7 +85,7 @@ CI (`.github/workflows/ci.yml`) runs on every `pull_request` to `main` and every
 2. **`docker-smoke`**:
    1. `docker compose config --quiet`
    2. `docker compose up -d --build --wait app`
-   3. Verifies live HTTP status codes, `Content-Type`, `X-Content-Type-Options: nosniff` (plus all 4 baseline security headers), and `Cache-Control` headers across `/healthz`, `/`, `/manifest.webmanifest`, `/sw.js`, `/registerSW.js`, `/packs/mimics.json`, `/slides/mimics/mimics-001/he-low.webp`, hashed `/assets/index-*.js`, SPA fallback `/some/route` (`200`), and missing `/packs/does-not-exist.json` & `/slides/does-not-exist.webp` (`404`)
+   3. Verifies live HTTP status codes, `Content-Type`, `X-Content-Type-Options: nosniff` (plus all 4 baseline security headers), and `Cache-Control` headers across `/healthz`, `/`, `/manifest.webmanifest`, `/sw.js`, `/registerSW.js`, `/packs/mimics.json`, `/slides/mimics/mimics-001/he-low.webp`, hashed `/assets/index-*.js`, `/icons/icon-192.png`, SPA fallback `/some/route` (`200`), relative directory redirect `/packs` (`301` → `Location: /packs/`), and missing `/packs/does-not-exist.json`, `/slides/does-not-exist.webp`, `/icons/nope.png`, and `/icons/` (`404`)
    4. Tears down cleanly with `docker compose down -v` (`if: always()`)
 
 Deployment (`.github/workflows/deploy.yml`) runs on `push` to `main` and `workflow_dispatch`, validating packs (`--require-all`), building with `VITE_BASE_PATH=/bpmate/`, verifying `dist/sw.js` excludes `slides/` and `packs/`, and publishing `dist/` to GitHub Pages via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.

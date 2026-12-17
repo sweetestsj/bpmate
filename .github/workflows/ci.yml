@@ -85,7 +85,9 @@ jobs:
           const base = 'http://127.0.0.1:8080';
 
           async function verify(path, expectedStatus, checks = {}) {
-            const res = await fetch(base + path);
+            const res = await fetch(base + path, {
+              redirect: checks.redirect ?? 'follow',
+            });
             const body = await res.text();
             assert.equal(res.status, expectedStatus, path + ' status');
             assert.equal(
@@ -113,6 +115,13 @@ jobs:
                 res.headers.get('cache-control'),
                 checks.cacheControl,
                 path + ' Cache-Control',
+              );
+            }
+            if (checks.location !== undefined) {
+              assert.equal(
+                res.headers.get('location'),
+                checks.location,
+                path + ' Location',
               );
             }
             if (checks.contentType) {
@@ -167,15 +176,29 @@ jobs:
               cacheControl: 'public, max-age=31536000, immutable',
               contentType: 'application/javascript',
             });
+            await verify('/icons/icon-192.png', 200, {
+              cacheControl: 'public, max-age=86400',
+              contentType: 'image/png',
+            });
             await verify('/some/route', 200, {
               cacheControl: 'public, max-age=0, must-revalidate',
               contentType: 'text/html',
               bodyContains: '<div id="root"></div>',
             });
+            await verify('/packs', 301, {
+              redirect: 'manual',
+              location: '/packs/',
+            });
             await verify('/packs/does-not-exist.json', 404, {
               cacheControl: null,
             });
             await verify('/slides/does-not-exist.webp', 404, {
+              cacheControl: null,
+            });
+            await verify('/icons/nope.png', 404, {
+              cacheControl: null,
+            });
+            await verify('/icons/', 404, {
               cacheControl: null,
             });
             console.log('Docker Compose smoke checks passed!');

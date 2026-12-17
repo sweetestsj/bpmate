@@ -18,6 +18,9 @@ COPY . .
 CMD ["sh", "-c", "npm run typecheck && npm run lint && npm test && npm run test:pipeline && npm run validate:packs -- --require-all && npm run build"]
 
 FROM toolchain AS builder
+# Standalone `app` (docker/nginx.conf) serves at root `/` (`VITE_BASE_PATH=/`).
+# Override VITE_BASE_PATH (e.g. `/bpmate/`) when targeting `builder` for static subpath
+# exports (such as GitHub Pages) or behind a prefix-stripping reverse proxy.
 ARG VITE_BASE_PATH=/
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 COPY . .

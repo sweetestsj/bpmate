@@ -152,6 +152,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
 
     expect(nginxConf).toMatch(/\blisten\s+8080;/);
     expect(nginxConf).toContain('server_tokens off;');
+    expect(nginxConf).toContain('absolute_redirect off;');
     expect(nginxConf).toContain('gzip on;');
     for (const mime of [
       'text/html',
@@ -188,6 +189,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
       '^~ /packs/',
       '^~ /slides/',
       '^~ /assets/',
+      '^~ /icons/',
       '/',
     ]) {
       expect(bySelector.has(expectedSelector)).toBe(true);
@@ -245,6 +247,11 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     );
     expect(assetsBlock).toContain('try_files $uri =404;');
     expect(assetsBlock).not.toContain('index.html');
+
+    const iconsBlock = bySelector.get('^~ /icons/')!;
+    expect(iconsBlock).toContain('add_header Cache-Control "public, max-age=86400";');
+    expect(iconsBlock).toContain('try_files $uri =404;');
+    expect(iconsBlock).not.toContain('index.html');
   });
 
   it('configures multi-stage Dockerfile with toolchain, dev, test, builder, and unprivileged non-root nginx app stages', () => {
@@ -281,6 +288,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(builder).toContain('FROM toolchain AS builder');
     expect(builder).toContain('ARG VITE_BASE_PATH=/');
     expect(builder).toContain('ENV VITE_BASE_PATH=${VITE_BASE_PATH}');
+    expect(builder).toContain('serves at root');
     expect(builder).toContain('npm run build');
     expect(builder).toContain('dist/sw.js');
     expect(builder).toContain('slides/');
@@ -304,6 +312,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     const appService = services.get('app')!;
     expect(appService).not.toContain('profiles:');
     expect(appService).toContain('target: app');
+    expect(appService).not.toContain('VITE_BASE_PATH:');
     expect(appService).toContain('${BPMATE_PORT:-8080}:8080');
     expect(appService).toContain('read_only: true');
     expect(appService).toContain('/tmp');
@@ -330,8 +339,11 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(ciYaml).toContain('/sw.js');
     expect(ciYaml).toContain('/packs/mimics.json');
     expect(ciYaml).toContain('/slides/');
+    expect(ciYaml).toContain('/icons/icon-192.png');
     expect(ciYaml).toContain('/packs/does-not-exist.json');
     expect(ciYaml).toContain('/slides/does-not-exist.webp');
+    expect(ciYaml).toContain('/icons/nope.png');
+    expect(ciYaml).toContain('/icons/');
     expect(ciYaml).toContain('nosniff');
     expect(ciYaml).toContain('docker compose down -v');
   });

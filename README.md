@@ -80,7 +80,8 @@ docker compose run --rm test
 docker compose down -v
 ```
 
-- The `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, `/healthz` healthcheck, gzip compression, `public/_headers` security/cache parity, SPA fallback on app routes, and strict `404` responses for missing `/packs/*`, `/slides/*`, and `/assets/*` files.
+- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, SPA fallback on app routes, and strict `404` responses for missing `/packs/*`, `/slides/*`, `/assets/*`, and `/icons/*` files.
+- The `app` Nginx container serves exclusively at root `/` (`VITE_BASE_PATH=/`). To export static assets for a subpath host (such as GitHub Pages at `/bpmate/`) or a prefix-stripping reverse proxy, target the `builder` stage directly: `docker build --target builder --build-arg VITE_BASE_PATH=/bpmate/ -t bpmate-subpath .`.
 
 ## Documentation
 
