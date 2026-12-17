@@ -60,6 +60,29 @@ BPMate produces a fully static `dist/` bundle that deploys cleanly at both root 
 - **Build output directory**: `dist`
 - `public/_headers` configures 1-year `immutable` caching for `/slides/*` and `/assets/*`, `no-cache` for `/sw.js`, `/registerSW.js`, and `/manifest.webmanifest`, `stale-while-revalidate` for `/packs/*`, and baseline security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
+## Docker & Docker Compose Workflow
+
+BPMate includes a multi-stage [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml), and [`docker/nginx.conf`](docker/nginx.conf) for reproducible local hosting, Vite HMR development, and containerized full-suite testing:
+
+```bash
+# Production static PWA via unprivileged Nginx (http://localhost:8080, override with BPMATE_PORT)
+docker compose up app
+# Or detached with healthcheck wait (/healthz):
+docker compose up -d --build --wait app
+
+# Vite HMR development server (http://localhost:5173, override with BPMATE_DEV_PORT)
+docker compose --profile dev up dev
+
+# Full verification suite in Node 22 + Python/Pillow (typecheck, lint, test, test:pipeline, validate:packs, build)
+docker compose run --rm test
+
+# Tear down containers and networks
+docker compose down -v
+```
+
+- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, SPA fallback on app routes, and strict `404` responses for missing `/packs/*`, `/slides/*`, `/assets/*`, and `/icons/*` files.
+- The `app` Nginx container serves exclusively at root `/` (`VITE_BASE_PATH=/`). To export static assets for a subpath host (such as GitHub Pages at `/bpmate/`) or a prefix-stripping reverse proxy, target the `builder` stage directly: `docker build --target builder --build-arg VITE_BASE_PATH=/bpmate/ -t bpmate-subpath .`.
+
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — Pure-core/thin-shell architecture, schemas, storage, UI, procurement pipeline, and PWA deployment config.

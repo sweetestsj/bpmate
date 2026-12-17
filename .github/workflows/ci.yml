@@ -63,3 +63,156 @@ jobs:
             }
             console.log('Verified lightweight SW precache entries:', urls.length);
           "
+
+  docker-smoke:
+    name: Docker Compose Build & Smoke Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build and start app service
+        run: docker compose up -d --build --wait app
+
+      - name: Verify routes, headers, SPA fallback, and 404 behavior
+        run: |
+          node <<'EOF'
+          const assert = require('node:assert/strict');
+          const base = 'http://127.0.0.1:8080';
+
+          async function verify(path, expectedStatus, checks = {}) {
+            const res = await fetch(base + path, {
+              redirect: checks.redirect ?? 'follow',
+            });
+            const body = await res.text();
+            assert.equal(res.status, expectedStatus, path + ' status');
+            assert.equal(
+              res.headers.get('x-content-type-options'),
+              'nosniff',
+              path + ' X-Content-Type-Options',
+            );
+            assert.equal(
+              res.headers.get('x-frame-options'),
+              'DENY',
+              path + ' X-Frame-Options',
+            );
+            assert.equal(
+              res.headers.get('referrer-policy'),
+              'strict-origin-when-cross-origin',
+              path + ' Referrer-Policy',
+            );
+            assert.equal(
+              res.headers.get('permissions-policy'),
+              'camera=(), microphone=(), geolocation=()',
+              path + ' Permissions-Policy',
+            );
+            if (checks.cacheControl !== undefined) {
+              assert.equal(
+                res.headers.get('cache-control'),
+                checks.cacheControl,
+                path + ' Cache-Control',
+              );
+            }
+            if (checks.location !== undefined) {
+              assert.equal(
+                res.headers.get('location'),
+                checks.location,
+                path + ' Location',
+              );
+            }
+            if (checks.contentType) {
+              assert.ok(
+                (res.headers.get('content-type') || '').includes(checks.contentType),
+                path + ' Content-Type',
+              );
+            }
+            if (checks.bodyExact !== undefined) {
+              assert.equal(body, checks.bodyExact, path + ' body');
+            }
+            if (checks.bodyContains) {
+              assert.ok(body.includes(checks.bodyContains), path + ' bodyContains');
+            }
+            return body;
+          }
+
+          (async () => {
+            await verify('/healthz', 200, {
+              cacheControl: 'no-store',
+              contentType: 'text/plain',
+              bodyExact: 'ok\n',
+            });
+            const indexHtml = await verify('/', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            await verify('/manifest.webmanifest', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/manifest+json',
+            });
+            await verify('/sw.js', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/javascript',
+            });
+            await verify('/registerSW.js', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/javascript',
+            });
+            await verify('/packs/mimics.json', 200, {
+              cacheControl: 'public, max-age=300, stale-while-revalidate=86400',
+              contentType: 'application/json',
+            });
+            await verify('/slides/mimics/mimics-001/he-low.webp', 200, {
+              cacheControl: 'public, max-age=31536000, immutable',
+              contentType: 'image/webp',
+            });
+            const assetMatch = indexHtml.match(/\/assets\/index-[^"']+\.js/);
+            assert.ok(assetMatch, 'hashed JS bundle referenced in /');
+            await verify(assetMatch[0], 200, {
+              cacheControl: 'public, max-age=31536000, immutable',
+              contentType: 'application/javascript',
+            });
+            await verify('/icons/icon-192.png', 200, {
+              cacheControl: 'public, max-age=86400',
+              contentType: 'image/png',
+            });
+            await verify('/some/route', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            await verify('/packs', 301, {
+              redirect: 'manual',
+              location: '/packs/',
+            });
+            await verify('/packs/does-not-exist.json', 404, {
+              cacheControl: null,
+            });
+            await verify('/slides/does-not-exist.webp', 404, {
+              cacheControl: null,
+            });
+            await verify('/icons/nope.png', 404, {
+              cacheControl: null,
+            });
+            await verify('/icons/', 404, {
+              cacheControl: null,
+            });
+            console.log('Docker Compose smoke checks passed!');
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs app
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v
+
