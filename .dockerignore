@@ -1,0 +1,12 @@
+.git
+node_modules
+dist
+coverage
+.vite
+__pycache__
+**/__pycache__
+*.pyc
+**/*.pyc
+.pytest_cache
+scripts/pipeline/.cache
+.DS_Store

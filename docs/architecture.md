@@ -10,7 +10,7 @@ BPMate is an offline-capable, mobile-first Progressive Web App (PWA) designed as
 - **Offline PWA**: `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`, `display: 'standalone'`, subpath-safe `start_url`/`scope`/icons/`navigateFallback`)
 - **Testing**: Vitest (`tests/unit/`, `tests/integration/` with `fake-indexeddb`, and `tests/runtime/`), Python `unittest` (`tests/pipeline/`), and build-time pack validation (`tsx scripts/validate-packs.ts`)
 - **Image Procurement & Optimization Pipeline (Phase 2)**: Python 3.12 + Pillow (`scripts/pipeline/`) for open-access Wikimedia/PMC curation, composite panel splitting, and metadata-stripped WebP encoding
-- **Static Deployment (Phase 4)**: GitHub Actions Pages workflow (`.github/workflows/deploy.yml`) and Cloudflare Pages / static host caching & security headers (`public/_headers`)
+- **Static Deployment & Containers (Phase 4)**: GitHub Actions Pages workflow (`.github/workflows/deploy.yml`), Cloudflare Pages / static host caching & security headers (`public/_headers`), and reproducible Docker + Docker Compose v2 workflow (`Dockerfile`, `compose.yaml`, `docker/nginx.conf`, `.dockerignore`)
 
 ## 2. Pure Core, Thin Shell Layering
 
@@ -130,3 +130,13 @@ BPMate ships zero-backend static artifacts (`dist/`) supporting both root-domain
 2. **Cloudflare Pages & Root Static Hosts (`public/_headers`)**:
    - Build with `npm run build` (`VITE_BASE_PATH=/`, output directory `dist`).
    - `public/_headers` is copied into `dist/_headers` and configures `public, max-age=31536000, immutable` for `/slides/*` and `/assets/*`, `public, max-age=0, must-revalidate` for `/` and `/index.html`, `no-cache` for `/sw.js`, `/registerSW.js`, and `/manifest.webmanifest`, `stale-while-revalidate` for `/packs/*`, and baseline security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`).
+3. **Docker & Docker Compose (`Dockerfile`, `compose.yaml`, `docker/nginx.conf`, `.dockerignore`)**:
+   - **Multi-stage `Dockerfile`**:
+     - `toolchain` (`node:22-bookworm-slim` + `python3` and `python3-pil` via `apt-get`, `npm ci`) provides the shared Node + Pillow build/test environment.
+     - `dev` exposes Vite HMR on port `5173` (`--host 0.0.0.0 --port 5173`).
+     - `test` runs the full CI verification suite (`typecheck`, `lint`, `npm test`, `test:pipeline`, `validate:packs -- --require-all`, `build`).
+     - `builder` accepts `ARG VITE_BASE_PATH=/`, builds `dist/`, and asserts `dist/sw.js` `precacheAndRoute` excludes `slides/` and `packs/`.
+     - `app` (`nginxinc/nginx-unprivileged:1.27-alpine`) runs non-root (UID `101`) on port `8080`, serving `/usr/share/nginx/html` with a `/healthz` `HEALTHCHECK`.
+   - **`docker/nginx.conf`**: Listens on `8080`, enables gzip compression (`text/html` via `gzip on`, `text/css`, `application/javascript`, `application/json`, `image/svg+xml`, `application/manifest+json`), serves `/healthz` (`200 text/plain "ok\n"`, `Cache-Control: no-store`), mirrors `public/_headers` cache policies (`no-cache, no-store, must-revalidate` on `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`; `stale-while-revalidate` on `/packs/`; `immutable` on `/slides/` and `/assets/`; `max-age=0, must-revalidate` on `/`, `/index.html`, and fallback HTML), enforces `try_files $uri =404;` for `/packs/`, `/slides/`, and `/assets/` (never falling back to `index.html`), uses `try_files $uri $uri/ /index.html;` for SPA routes, and explicitly repeats all 4 security headers (`always`) in every `location` block that sets `add_header` so server-level headers are never dropped.
+   - **`compose.yaml`**: Exposes `app` (default service, `read_only: true`, `tmpfs` for `/tmp` and `/var/cache/nginx`, `no-new-privileges:true`, `/healthz` healthcheck, `${BPMATE_PORT:-8080}:8080`), `dev` (`profiles: ["dev"]`, bind-mount `.:/app` + anonymous `/app/node_modules`, `${BPMATE_DEV_PORT:-5173}:5173`), and `test` (`profiles: ["test"]`).
+

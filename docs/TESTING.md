@@ -15,6 +15,9 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
 | `npm run test:pipeline` | Runs Python `unittest` pipeline suite (`python3 -m unittest discover -s tests/pipeline`). |
 | `npm run validate:packs` | Runs `tsx scripts/validate-packs.ts` against `public/packs/` and `public/slides/` (supports `--require-all`, `--json`). |
 | `npm run build` | Builds the production Vite + React + Tailwind + Workbox PWA bundle into `dist/` (respects optional `VITE_BASE_PATH`, e.g. `VITE_BASE_PATH=/bpmate/`). |
+| `docker compose run --rm test` | Executes the full verification suite (`typecheck`, `lint`, `npm test`, `test:pipeline`, `validate:packs -- --require-all`, `build`) inside the reproducible Node 22 + Python/Pillow container. |
+| `docker compose up -d --build --wait app` | Builds and starts the production unprivileged Nginx container on port `8080` (`BPMATE_PORT`) and waits for `/healthz` to become healthy. |
+| `docker compose --profile dev up dev` | Starts the containerized Vite HMR dev server on port `5173` (`BPMATE_DEV_PORT`). |
 
 ## 2. Three-Tier Test Architecture
 
@@ -60,19 +63,30 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
     - Presence and schema validity of all 6 category JSON files (`43` cases) and all `141` WebP slide files inside each built `dist/`.
     - Subpath `createPackLoader({ baseUrl: '/bpmate/' })` resolution and `cacheCategoryPackOffline` prefetching against all 6 real packs without double slashes or broken paths.
     - `.github/workflows/deploy.yml` configuration (triggers, Pages permissions, `concurrency: pages`, pack validation, `VITE_BASE_PATH=/bpmate/ npm run build`, and Pages upload/deploy actions).
+- `tests/runtime/docker-compose.test.ts`:
+  - Verifies `.dockerignore` excludes `.git`, `node_modules`, `dist`, caches, and build artifacts without excluding source, pack/slide assets, or Docker files.
+  - Brace-parses `docker/nginx.conf` to verify port `8080`, `gzip` MIME coverage, `/healthz` (`200 text/plain "ok\n"`, `Cache-Control: no-store`), `public/_headers` cache parity across `/`, `/index.html`, `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`, `/packs/`, `/slides/`, `/assets/`, strict `try_files $uri =404;` on `/packs/`, `/slides/`, and `/assets/`, SPA fallback `try_files $uri $uri/ /index.html;` on `/`, and zero dropped security headers across every `location` block that sets `add_header`.
+  - Verifies multi-stage `Dockerfile` (`toolchain`, `dev`, `test`, `builder`, non-root `nginxinc/nginx-unprivileged:1.27-alpine` `app` + `HEALTHCHECK`), `compose.yaml` (`app`, `dev`, `test` services and `read_only` + `tmpfs` configuration), and `.github/workflows/ci.yml` `docker-smoke` checks.
 
 ## 3. Continuous Integration & Deployment (`.github/workflows/ci.yml` & `.github/workflows/deploy.yml`)
 
-CI (`.github/workflows/ci.yml`) runs on every `pull_request` to `main` and every `push` to `main` on **Node.js 22** + **Python 3.12**:
-1. `npm ci`
-2. `python3 -m pip install --no-cache-dir -r scripts/pipeline/requirements.txt`
-3. `npm run typecheck`
-4. `npm run lint`
-5. `npm test`
-6. `npm run test:pipeline`
-7. `npm run validate:packs -- --require-all`
-8. `npm run build`
-9. Service Worker precache check verifying `dist/sw.js` excludes `slides/` and `packs/` (< 50 precache entries)
+CI (`.github/workflows/ci.yml`) runs on every `pull_request` to `main` and every `push` to `main` across two parallel jobs:
+
+1. **`verify` (`Node.js 22` + `Python 3.12`)**:
+   1. `npm ci`
+   2. `python3 -m pip install --no-cache-dir -r scripts/pipeline/requirements.txt`
+   3. `npm run typecheck`
+   4. `npm run lint`
+   5. `npm test`
+   6. `npm run test:pipeline`
+   7. `npm run validate:packs -- --require-all`
+   8. `npm run build`
+   9. Service Worker precache check verifying `dist/sw.js` excludes `slides/` and `packs/` (< 50 precache entries)
+2. **`docker-smoke`**:
+   1. `docker compose config --quiet`
+   2. `docker compose up -d --build --wait app`
+   3. Verifies live HTTP status codes, `Content-Type`, `X-Content-Type-Options: nosniff` (plus all 4 baseline security headers), and `Cache-Control` headers across `/healthz`, `/`, `/manifest.webmanifest`, `/sw.js`, `/registerSW.js`, `/packs/mimics.json`, `/slides/mimics/mimics-001/he-low.webp`, hashed `/assets/index-*.js`, SPA fallback `/some/route` (`200`), and missing `/packs/does-not-exist.json` & `/slides/does-not-exist.webp` (`404`)
+   4. Tears down cleanly with `docker compose down -v` (`if: always()`)
 
 Deployment (`.github/workflows/deploy.yml`) runs on `push` to `main` and `workflow_dispatch`, validating packs (`--require-all`), building with `VITE_BASE_PATH=/bpmate/`, verifying `dist/sw.js` excludes `slides/` and `packs/`, and publishing `dist/` to GitHub Pages via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
 
