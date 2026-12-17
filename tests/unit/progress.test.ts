@@ -293,4 +293,67 @@ describe('progress reducer, sync merge, migration & backup', () => {
       ).ok,
     ).toBe(false);
   });
+
+  it('rejects whitespace-padded forbidden prototype keys and handles Object.prototype key collisions safely', () => {
+    const s0 = createInitialProgressState();
+    for (const badId of [' __proto__ ', ' constructor ', ' prototype ', '__proto__']) {
+      const next = recordCaseOutcome(s0, {
+        caseId: badId,
+        status: 'nailed-it',
+        maxLadderStep: 3,
+        usedIhc: true,
+        updatedAt: 1000,
+      });
+      expect(next).toBe(s0);
+      expect(Object.getOwnPropertyNames(next.cases)).toEqual([]);
+    }
+
+    const migratedPaddedProto = migrateProgressState({
+      cases: {
+        foo: { caseId: ' __proto__ ', status: 'nailed-it', updatedAt: 100 },
+        ' __proto__ ': { status: 'nailed-it', updatedAt: 200 },
+        ' constructor ': { status: 'nailed-it', updatedAt: 300 },
+      },
+    });
+    expect(Object.getPrototypeOf(migratedPaddedProto.cases)).toBe(Object.prototype);
+    expect('status' in migratedPaddedProto.cases).toBe(false);
+    expect(migratedPaddedProto.cases).toEqual({});
+
+    const migratedProtoCollision = migrateProgressState({
+      cases: [
+        { id: 'toString', status: 'nailed', step: 2, updatedAt: 100 },
+        { id: 'valueOf', status: 'again', step: 1, updatedAt: 200 },
+      ],
+    });
+    expect(typeof migratedProtoCollision.cases['toString']).toBe('object');
+    expect(migratedProtoCollision.cases['toString']?.status).toBe('nailed-it');
+    expect(migratedProtoCollision.cases['valueOf']?.status).toBe('review-again');
+
+    const roundTrip = parseProgressBackup(serializeProgressBackup(migratedProtoCollision));
+    expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) {
+      expect(roundTrip.value.cases['toString']?.status).toBe('nailed-it');
+    }
+  });
+
+  it('resolves trimmed key collisions in migrateProgressState object branch using LWW', () => {
+    const newerFirst = migrateProgressState({
+      cases: {
+        ' case-1 ': { status: 'nailed', updatedAt: 500 },
+        'case-1': { status: 'again', updatedAt: 100 },
+      },
+    });
+    expect(newerFirst.cases['case-1']?.status).toBe('nailed-it');
+    expect(newerFirst.cases['case-1']?.updatedAt).toBe(500);
+
+    const olderFirst = migrateProgressState({
+      cases: {
+        'case-1': { status: 'again', updatedAt: 100 },
+        ' case-1 ': { status: 'nailed', updatedAt: 500 },
+      },
+    });
+    expect(olderFirst.cases['case-1']?.status).toBe('nailed-it');
+    expect(olderFirst.cases['case-1']?.updatedAt).toBe(500);
+  });
 });
+

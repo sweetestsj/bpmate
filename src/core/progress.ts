@@ -41,6 +41,32 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function getOwnCaseEntry(
+  cases: Readonly<Record<string, CaseProgress>>,
+  key: string,
+): CaseProgress | undefined {
+  if (isForbiddenKey(key) || !Object.prototype.hasOwnProperty.call(cases, key)) {
+    return undefined;
+  }
+  return cases[key];
+}
+
+function setOwnCaseEntry(
+  cases: Record<string, CaseProgress>,
+  key: string,
+  value: CaseProgress,
+): void {
+  if (isForbiddenKey(key) || isForbiddenKey(key.trim())) {
+    return;
+  }
+  Object.defineProperty(cases, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 export function createInitialProgressState(
   settingsPatch?: Partial<AppSettings>,
 ): ProgressState {
@@ -76,14 +102,17 @@ export function recordCaseOutcome(
   state: ProgressState,
   input: RecordCaseOutcomeInput,
 ): ProgressState {
-  if (
-    typeof input.caseId !== 'string' ||
-    input.caseId.trim().length === 0 ||
-    isForbiddenKey(input.caseId)
-  ) {
+  if (typeof input.caseId !== 'string') {
     return state;
   }
   const caseId = input.caseId.trim();
+  if (
+    caseId.length === 0 ||
+    isForbiddenKey(input.caseId) ||
+    isForbiddenKey(caseId)
+  ) {
+    return state;
+  }
   if (!isCaseOutcome(input.status)) {
     return state;
   }
@@ -91,9 +120,7 @@ export function recordCaseOutcome(
     return state;
   }
 
-  const existing = Object.prototype.hasOwnProperty.call(state.cases, caseId)
-    ? state.cases[caseId]
-    : undefined;
+  const existing = getOwnCaseEntry(state.cases, caseId);
 
   if (existing && input.updatedAt < existing.updatedAt) {
     return state;
@@ -107,12 +134,18 @@ export function recordCaseOutcome(
     updatedAt: input.updatedAt,
   };
 
+  const nextCases: Record<string, CaseProgress> = {};
+  for (const key of Object.keys(state.cases)) {
+    const entry = getOwnCaseEntry(state.cases, key);
+    if (entry) {
+      setOwnCaseEntry(nextCases, key, entry);
+    }
+  }
+  setOwnCaseEntry(nextCases, caseId, nextEntry);
+
   return {
     schemaVersion: 1,
-    cases: {
-      ...state.cases,
-      [caseId]: nextEntry,
-    },
+    cases: nextCases,
     settings: { ...state.settings },
   };
 }
@@ -168,7 +201,7 @@ function pickWinningCaseProgress(a: CaseProgress, b: CaseProgress): CaseProgress
 function maxCaseTimestamp(cases: Readonly<Record<string, CaseProgress>>): number {
   let maxTs = -1;
   for (const key of Object.keys(cases)) {
-    const entry = cases[key];
+    const entry = getOwnCaseEntry(cases, key);
     if (entry && Number.isFinite(entry.updatedAt) && entry.updatedAt > maxTs) {
       maxTs = entry.updatedAt;
     }
@@ -188,22 +221,20 @@ export function mergeProgressStates(
 
   const sortedKeys = [...allKeys].sort();
   for (const key of sortedKeys) {
-    if (isForbiddenKey(key)) {
+    if (isForbiddenKey(key) || isForbiddenKey(key.trim())) {
       continue;
     }
-    const localEntry = Object.prototype.hasOwnProperty.call(local.cases, key)
-      ? local.cases[key]
-      : undefined;
-    const incomingEntry = Object.prototype.hasOwnProperty.call(incoming.cases, key)
-      ? incoming.cases[key]
-      : undefined;
+    const localEntry = getOwnCaseEntry(local.cases, key);
+    const incomingEntry = getOwnCaseEntry(incoming.cases, key);
 
     if (localEntry && incomingEntry) {
-      mergedCases[key] = { ...pickWinningCaseProgress(localEntry, incomingEntry) };
+      setOwnCaseEntry(mergedCases, key, {
+        ...pickWinningCaseProgress(localEntry, incomingEntry),
+      });
     } else if (localEntry) {
-      mergedCases[key] = { ...localEntry };
+      setOwnCaseEntry(mergedCases, key, { ...localEntry });
     } else if (incomingEntry) {
-      mergedCases[key] = { ...incomingEntry };
+      setOwnCaseEntry(mergedCases, key, { ...incomingEntry });
     }
   }
 
@@ -263,10 +294,17 @@ function sanitizeLegacyEntry(
         ? rawEntry.id
         : fallbackCaseId;
 
-  if (typeof rawId !== 'string' || rawId.trim().length === 0 || isForbiddenKey(rawId)) {
+  if (typeof rawId !== 'string') {
     return null;
   }
   const caseId = rawId.trim();
+  if (
+    caseId.length === 0 ||
+    isForbiddenKey(rawId) ||
+    isForbiddenKey(caseId)
+  ) {
+    return null;
+  }
 
   const status = mapLegacyStatus(rawEntry.status ?? rawEntry.outcome);
 
@@ -335,20 +373,27 @@ export function migrateProgressState(raw: unknown): ProgressState {
       for (const item of rawCasesContainer) {
         const sanitized = sanitizeLegacyEntry(item);
         if (sanitized) {
-          const existing = migratedCases[sanitized.caseId];
-          migratedCases[sanitized.caseId] = existing
-            ? pickWinningCaseProgress(existing, sanitized)
-            : sanitized;
+          const existing = getOwnCaseEntry(migratedCases, sanitized.caseId);
+          setOwnCaseEntry(
+            migratedCases,
+            sanitized.caseId,
+            existing ? pickWinningCaseProgress(existing, sanitized) : sanitized,
+          );
         }
       }
     } else if (isPlainRecord(rawCasesContainer)) {
       for (const key of Object.keys(rawCasesContainer)) {
-        if (isForbiddenKey(key)) {
+        if (isForbiddenKey(key) || isForbiddenKey(key.trim())) {
           continue;
         }
         const sanitized = sanitizeLegacyEntry(rawCasesContainer[key], key);
         if (sanitized) {
-          migratedCases[sanitized.caseId] = sanitized;
+          const existing = getOwnCaseEntry(migratedCases, sanitized.caseId);
+          setOwnCaseEntry(
+            migratedCases,
+            sanitized.caseId,
+            existing ? pickWinningCaseProgress(existing, sanitized) : sanitized,
+          );
         }
       }
     }
@@ -371,18 +416,18 @@ export function serializeProgressBackup(
   const keys = Object.keys(state.cases).sort();
 
   for (const key of keys) {
-    if (isForbiddenKey(key)) {
+    if (isForbiddenKey(key) || isForbiddenKey(key.trim())) {
       continue;
     }
-    const entry = state.cases[key];
+    const entry = getOwnCaseEntry(state.cases, key);
     if (entry) {
-      sortedCases[key] = {
+      setOwnCaseEntry(sortedCases, key, {
         caseId: entry.caseId,
         status: entry.status,
         maxLadderStep: clampLadderStepInt(entry.maxLadderStep),
         usedIhc: Boolean(entry.usedIhc),
         updatedAt: Number.isFinite(entry.updatedAt) && entry.updatedAt >= 0 ? entry.updatedAt : 0,
-      };
+      });
     }
   }
 

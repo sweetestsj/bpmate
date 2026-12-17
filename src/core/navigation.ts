@@ -17,11 +17,24 @@ function compareStringsDeterministic(a: string, b: string): number {
   return 0;
 }
 
+function compareOrdersDeterministic(aOrder: number, bOrder: number): number {
+  const aFinite = Number.isFinite(aOrder);
+  const bFinite = Number.isFinite(bOrder);
+  if (aFinite && bFinite) {
+    if (aOrder === bOrder) return 0;
+    return aOrder < bOrder ? -1 : 1;
+  }
+  if (aFinite !== bFinite) {
+    return aFinite ? -1 : 1;
+  }
+  return 0;
+}
+
 export function sortCasesDeterministic(
   cases: readonly PathologyCase[],
 ): PathologyCase[] {
   return [...cases].sort((a, b) => {
-    const orderDiff = a.order - b.order;
+    const orderDiff = compareOrdersDeterministic(a.order, b.order);
     if (orderDiff !== 0) {
       return orderDiff;
     }
@@ -141,7 +154,7 @@ export function buildReviewQueue(
     if (a.priority !== b.priority) {
       return a.priority - b.priority;
     }
-    const orderDiff = a.item.order - b.item.order;
+    const orderDiff = compareOrdersDeterministic(a.item.order, b.item.order);
     if (orderDiff !== 0) {
       return orderDiff;
     }

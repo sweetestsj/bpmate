@@ -114,14 +114,29 @@ function isValidSlideUrl(value: unknown): value is string {
   if (/^(?:javascript|vbscript|data):/i.test(trimmed)) {
     return false;
   }
+  if (
+    trimmed.includes('\\') ||
+    trimmed.includes('..') ||
+    /%(?:2e|2f|5c)/i.test(trimmed)
+  ) {
+    return false;
+  }
   if (trimmed.startsWith('//')) {
     return false;
   }
-  if (trimmed.startsWith('/')) {
-    return trimmed.length > 1 && !trimmed.includes('..');
-  }
-  if (trimmed.startsWith('./')) {
-    return trimmed.length > 2 && !trimmed.includes('..');
+  if (trimmed.startsWith('/') || trimmed.startsWith('./')) {
+    const rest = trimmed.startsWith('./') ? trimmed.slice(2) : trimmed.slice(1);
+    if (rest.length === 0 || rest.startsWith('/')) {
+      return false;
+    }
+    const pathOnly = rest.split(/[?#]/, 1)[0] ?? '';
+    const segments = pathOnly.split('/');
+    for (const seg of segments) {
+      if (seg === '.' || seg === '..') {
+        return false;
+      }
+    }
+    return true;
   }
   return isValidHttpUrl(trimmed);
 }
@@ -324,6 +339,8 @@ function validateCaseInternal(input: unknown, prefix = ''): ValidationResult<Pat
 
   if (!isNonEmptyString(input.id)) {
     errors.push(`${label}id must be a non-empty string`);
+  } else if (isForbiddenKey(input.id) || isForbiddenKey(input.id.trim())) {
+    errors.push(`${label}id cannot be a reserved prototype key`);
   }
   if (!isCategoryId(input.category)) {
     errors.push(`${label}category must be a valid CategoryId`);
@@ -601,6 +618,11 @@ export function validateProgressBackup(input: unknown): ValidationResult<Progres
         return { ok: false, errors };
       }
       stateCandidate = input.state;
+    } else if (
+      input.exportedAt !== undefined &&
+      !isNonNegativeFiniteNumber(input.exportedAt)
+    ) {
+      errors.push('exportedAt must be a non-negative finite number when provided');
     }
 
     if (stateCandidate.schemaVersion !== 1) {
@@ -613,7 +635,7 @@ export function validateProgressBackup(input: unknown): ValidationResult<Progres
     } else {
       const keys = Object.keys(stateCandidate.cases);
       for (const key of keys) {
-        if (isForbiddenKey(key) || key.trim().length === 0) {
+        if (isForbiddenKey(key) || isForbiddenKey(key.trim()) || key.trim().length === 0) {
           errors.push(`Invalid case key "${key}" in cases map`);
           continue;
         }
@@ -623,7 +645,11 @@ export function validateProgressBackup(input: unknown): ValidationResult<Progres
           continue;
         }
         const entryErrorsStart = errors.length;
-        if (!isNonEmptyString(entry.caseId) || entry.caseId.trim() !== key) {
+        if (
+          !isNonEmptyString(entry.caseId) ||
+          entry.caseId.trim() !== key ||
+          isForbiddenKey(entry.caseId.trim())
+        ) {
           errors.push(`cases["${key}"].caseId must be a non-empty string matching map key`);
         }
         if (!isCaseOutcome(entry.status)) {
@@ -646,13 +672,18 @@ export function validateProgressBackup(input: unknown): ValidationResult<Progres
           errors.push(`cases["${key}"].updatedAt must be a non-negative finite number`);
         }
         if (errors.length === entryErrorsStart) {
-          validCases[key] = {
-            caseId: key,
-            status: entry.status as CaseOutcome,
-            maxLadderStep: entry.maxLadderStep as number,
-            usedIhc: entry.usedIhc as boolean,
-            updatedAt: entry.updatedAt as number,
-          };
+          Object.defineProperty(validCases, key, {
+            value: {
+              caseId: key,
+              status: entry.status as CaseOutcome,
+              maxLadderStep: entry.maxLadderStep as number,
+              usedIhc: entry.usedIhc as boolean,
+              updatedAt: entry.updatedAt as number,
+            },
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
         }
       }
     }

@@ -204,12 +204,54 @@ describe('validateCase', () => {
     expect(validateCase(badSlideUrl).ok).toBe(false);
   });
 
-  it('rejects prototype pollution keys cleanly', () => {
+  it('rejects prototype pollution keys and reserved prototype case IDs cleanly', () => {
     const polluted = JSON.parse(
       '{"id":"x","__proto__":{"polluted":true}}',
     ) as unknown;
-    const res = validateCase(polluted);
-    expect(res.ok).toBe(false);
+    expect(validateCase(polluted).ok).toBe(false);
+
+    const reservedIds = [
+      '__proto__',
+      ' __proto__ ',
+      'constructor',
+      ' constructor ',
+      'prototype',
+      ' prototype ',
+    ];
+    for (const id of reservedIds) {
+      expect(validateCase(makeValidCase({ id })).ok).toBe(false);
+    }
+  });
+
+  it('rejects backslash, encoded traversal, and protocol-relative slide URLs while allowing valid relative and https URLs', () => {
+    const badUrls = [
+      '/\\evil.com/x.webp',
+      './\\evil.com/x.webp',
+      '//evil.com/x.webp',
+      './/evil.com/x.webp',
+      '/slides/%2e%2e/etc/passwd',
+      '/slides/%2E/secret.webp',
+      '/slides/%2fetc/passwd',
+      '/slides/%5cetc/passwd',
+      '/slides/./x.webp',
+      '/slides/../x.webp',
+      'https://evil.com\\x.webp',
+      '/',
+      './',
+    ];
+    for (const url of badUrls) {
+      const heCase = makeValidCase();
+      heCase.heSlides[0]!.url = url;
+      expect(validateCase(heCase).ok).toBe(false);
+
+      const ihcCase = makeValidCase();
+      ihcCase.ihcSlides[0]!.url = url;
+      expect(validateCase(ihcCase).ok).toBe(false);
+    }
+
+    const relativeValid = makeValidCase();
+    relativeValid.heSlides[0]!.url = './slides/mimics-001-low.webp';
+    expect(validateCase(relativeValid).ok).toBe(true);
   });
 });
 
@@ -256,6 +298,15 @@ describe('validateCategoryPack', () => {
       cases: [makeValidCase({ id: 'dup-1', order: 1 }), makeValidCase({ id: 'dup-1', order: 2 })],
     });
     expect(duplicate.ok).toBe(false);
+
+    const reservedInPack = validateCategoryPack({
+      schemaVersion: 1,
+      category: 'mimics',
+      title: 'Test',
+      updatedAt: '2026-12-17T00:00:00Z',
+      cases: [makeValidCase({ id: ' __proto__ ', order: 1 })],
+    });
+    expect(reservedInPack.ok).toBe(false);
   });
 
   it('handles cyclic or null pack payloads without throwing', () => {
@@ -337,5 +388,20 @@ describe('validateProgressBackup', () => {
     expect(validateProgressBackup(cyclic).ok).toBe(false);
     expect(validateProgressBackup(null).ok).toBe(false);
     expect(validateProgressBackup('bad').ok).toBe(false);
+
+    expect(
+      validateProgressBackup({
+        ...validState,
+        exportedAt: 1700000000000,
+      }).ok,
+    ).toBe(true);
+    for (const badExportedAt of [-1, Number.NaN, Number.POSITIVE_INFINITY, '170000']) {
+      expect(
+        validateProgressBackup({
+          ...validState,
+          exportedAt: badExportedAt,
+        }).ok,
+      ).toBe(false);
+    }
   });
 });

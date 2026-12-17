@@ -190,4 +190,24 @@ describe('navigation & filtering', () => {
     // Original cases list remains untouched for normal forward progression
     expect(cases.map((c) => c.id)).toEqual(['case-a', 'case-z', 'case-b', 'case-c']);
   });
+
+  it('handles NaN and Infinity case orders deterministically without comparator NaN', () => {
+    const weirdOrders = [
+      makeStubCase('order-2', 2),
+      makeStubCase('order-nan', Number.NaN),
+      makeStubCase('order-inf', Number.POSITIVE_INFINITY),
+      makeStubCase('order-1', 1),
+      makeStubCase('order-ninf', Number.NEGATIVE_INFINITY),
+    ];
+
+    const sorted = sortCasesDeterministic(weirdOrders);
+    expect(sorted.map((c) => c.id)).toEqual([
+      'order-1',
+      'order-2',
+      'order-inf',
+      'order-nan',
+      'order-ninf',
+    ]);
+  });
 });
+
