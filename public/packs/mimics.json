@@ -1,0 +1,491 @@
+{
+  "schemaVersion": 1,
+  "category": "mimics",
+  "title": "Benign Mimics of Malignancy",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "mimics-001",
+      "category": "mimics",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "46-year-old woman with screen-detected architectural distortion and clustered microcalcifications on diagnostic mammography; core needle biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-001/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sclerosing_adenosis_--_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/mimics/mimics-001/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sclerosing_adenosis_--_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/mimics/mimics-001/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sclerosing_adenosis_--_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Lobulocentric proliferation of tightly compressed, distorted glands swirling inside expanded fibrotic lobules while preserving an overall nodular lobular contour at low power.",
+        "cytology": "Elongated compressed epithelial tubules lined by bland inner luminal cells and an outer flattened myoepithelial layer without mitotic excess or necrosis.",
+        "ihcPrompt": "Confirm intact myoepithelial cell layer around every compressed tubule (p63, SMMHC, or calponin) to exclude infiltrative tubular or invasive carcinoma."
+      },
+      "diagnosis": "Sclerosing adenosis",
+      "differentials": [
+        {
+          "entity": "Tubular carcinoma",
+          "distinguishingFeatures": "Haphazardly infiltrates adipose and desmoplastic stroma rather than maintaining a lobulocentric contour, has open angulated glands with apical snouts, and completely lacks myoepithelial cells."
+        },
+        {
+          "entity": "Invasive breast carcinoma, NST",
+          "distinguishingFeatures": "Displays disorganized stromal invasion beyond lobular boundaries, lacks a continuous myoepithelial rim on p63/SMMHC, and shows greater nuclear atypia."
+        }
+      ],
+      "criteria": [
+        "Lobulocentric architecture best appreciated at low magnification",
+        "Marked stromal sclerosis compressing and distorting acini into pseudoinfiltrative cords",
+        "Retention of dual epithelial and myoepithelial cell layers (p63+, SMMHC+, calponin+)",
+        "Preserved basement membrane surrounding each compressed gland"
+      ],
+      "signOutPearl": "Always step back to 2x-4x first: compressed glands arranged in a lobulocentric swirl point toward sclerosing adenosis, whereas carcinoma breaks across lobular boundaries.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Wikimedia Commons open pathology series (Nephron).",
+          "url": "https://commons.wikimedia.org/wiki/File:Sclerosing_adenosis_--_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-002",
+      "category": "mimics",
+      "difficulty": "core",
+      "order": 2,
+      "clinicalStem": "52-year-old woman with a spiculated 9 mm density exhibiting architectural distortion on screening tomosynthesis without a palpable mass.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-002/he-low.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_radial_scar,_low_magnification.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/mimics/mimics-002/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Radial_scar_of_breast_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/mimics/mimics-002/he-high.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_radial_scar,_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Stellate fibroelastotic central nidus entrapping angulated small ducts, radiating outward into peripheral dilated ducts and benign proliferative lobules.",
+        "cytology": "Entrapped central tubules retain a bland dual epithelial-myoepithelial bilayer despite marked surrounding elastosis and fibrosis.",
+        "ihcPrompt": "Myoepithelial stains (p63, SMMHC, calponin) remain positive around entrapped tubules inside the fibroelastotic center; rule out incidental ADH/DCIS in peripheral ducts."
+      },
+      "diagnosis": "Radial scar (complex sclerosing lesion)",
+      "differentials": [
+        {
+          "entity": "Tubular carcinoma",
+          "distinguishingFeatures": "Lacks the zonal radiating organization around an elastotic nidus and shows complete loss of myoepithelial markers (p63-, SMMHC-)."
+        },
+        {
+          "entity": "Low-grade adenosquamous carcinoma",
+          "distinguishingFeatures": "Infiltrative syringomatous cords with squamous differentiation, perineural/fat infiltration, and patchy/absent myoepithelial rim."
+        }
+      ],
+      "criteria": [
+        "Central hyalinized fibroelastotic core containing entrapped compressed glands",
+        "Radiating corona of ducts showing adenosis, cyst formation, or usual hyperplasia",
+        "Intact myoepithelial cell layer around central entrapped tubules",
+        "Absence of infiltrative fat invasion at the lesion periphery"
+      ],
+      "signOutPearl": "Radiologists call it a spiculated mass, and the center looks alarming on high power — follow the radiating corona outward and confirm myoepithelium on the central tubules.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Wikimedia Commons open pathology series (Nephron / Mikael Häggström).",
+          "url": "https://commons.wikimedia.org/wiki/File:Radial_scar_of_breast_-_intermed_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-003",
+      "category": "mimics",
+      "difficulty": "core",
+      "order": 3,
+      "clinicalStem": "34-year-old woman presenting with a discrete, mobile, well-circumscribed 1.6 cm breast nodule on ultrasound; excision performed.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-003/he-med.webp",
+          "width": 1200,
+          "height": 990,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tubular_Adenoma_of_Breast_(H%26E)_(4350716605).jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/mimics/mimics-003/he-ihc-p63.webp",
+          "width": 1200,
+          "height": 1062,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tubular_Adenoma_of_Breast_(p63_immunostain)_(4351464088).jpg",
+          "stain": "p63",
+          "interpretation": "Strong continuous nuclear p63 staining highlights intact myoepithelial cells around every closely packed benign tubule."
+        },
+        {
+          "url": "/slides/mimics/mimics-003/he-ihc-smmhc.webp",
+          "width": 1200,
+          "height": 1054,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tubular_Adenoma_of_Breast_(myosin_immunostain)_(4351463966).jpg",
+          "stain": "SMMHC",
+          "interpretation": "Smooth muscle myosin heavy chain (SMMHC) demonstrates an uninterrupted circumferential cytoplasmic myoepithelial rim surrounding all tubules."
+        }
+      ],
+      "clues": {
+        "architecture": "Well-circumscribed nodule composed of tightly packed, uniform, round-to-oval small tubules separated by scant delicate stroma.",
+        "cytology": "Single layer of uniform bland cuboidal luminal cells resting on an inconspicuous outer myoepithelial layer without nuclear pleomorphism or necrosis.",
+        "ihcPrompt": "Order dual myoepithelial IHC (p63 + SMMHC) to confirm a complete benign bilayer and exclude well-differentiated tubular carcinoma."
+      },
+      "diagnosis": "Tubular adenoma of the breast",
+      "differentials": [
+        {
+          "entity": "Tubular carcinoma",
+          "distinguishingFeatures": "Stellate infiltrative borders into fat, desmoplastic stroma, angular open tubules with apical snouts, and absent p63/SMMHC."
+        },
+        {
+          "entity": "Fibroadenoma",
+          "distinguishingFeatures": "Contains prominent expanded pericanalicular or intracanalicular stromal proliferation rather than back-to-back tubular proliferation."
+        }
+      ],
+      "criteria": [
+        "Sharp circumscription with minimal intervening stroma",
+        "Uniform small round benign tubules lacking stromal desmoplasia",
+        "Complete, intact dual-layer myoepithelium confirmed on p63 and SMMHC"
+      ],
+      "signOutPearl": "Tightly packed tubules with virtually no stroma can mimic carcinoma on fragmented core biopsies; circumscription plus continuous p63/SMMHC settles it immediately.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Ed Uthman, M.D., Wikimedia Commons open pathology archive.",
+          "url": "https://commons.wikimedia.org/wiki/File:Tubular_Adenoma_of_Breast_(H%26E)_(4350716605).jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-004",
+      "category": "mimics",
+      "difficulty": "core",
+      "order": 4,
+      "clinicalStem": "28-year-old postpartum woman with a rapidly enlarging, firm, mobile 2.5 cm breast mass discovered 6 weeks after delivery.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-004/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lactational_change_-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/mimics/mimics-004/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lactational_change_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/mimics/mimics-004/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lactational_change_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Lobulocentric, closely apposed hyperplastic acini separated by thin vascularized septa without true stromal invasion.",
+        "cytology": "Hobnail-like secretory epithelial cells with abundant finely vacuolated/lipid-rich cytoplasm, luminal secretions, and focal reactive nuclear enlargement with visible nucleoli.",
+        "ihcPrompt": "Intact myoepithelial rim (p63/SMMHC) is preserved around every secretory acinus if confirmation is needed on a limited core sample."
+      },
+      "diagnosis": "Lactational change / lactational adenoma",
+      "differentials": [
+        {
+          "entity": "Secretory carcinoma",
+          "distinguishingFeatures": "Infiltrative growth, abundant dense eosinophilic thyroid-like luminal colloid secretions, ETV6::NTRK3 fusion, and absent myoepithelial layer."
+        },
+        {
+          "entity": "Lipid-rich / apocrine carcinoma",
+          "distinguishingFeatures": "Infiltrative irregular nests, high-grade nuclear pleomorphism, atypical mitoses, and loss of lobular architecture."
+        }
+      ],
+      "criteria": [
+        "Preserved lobulocentric architecture of hyperplastic secretory lobules",
+        "Prominent cytoplasmic lipid vacuolization and frayed apical secretory borders",
+        "Hobnail nuclei with uniform fine chromatin despite reactive enlargement",
+        "Maintained myoepithelial layer surrounding each acinus"
+      ],
+      "signOutPearl": "Enlarged hobnail nuclei with prominent nucleoli in pregnancy/lactation can mimic malignancy on core biopsy; lobular symmetry and vacuolated secretory cytoplasm are the key.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Lactational_change_-_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-005",
+      "category": "mimics",
+      "difficulty": "core",
+      "order": 5,
+      "clinicalStem": "56-year-old woman with a firm, painless subareolar mass with subtle skin dimpling 8 months after breast-conserving surgery.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-005/he-low.webp",
+          "width": 1200,
+          "height": 939,
+          "attribution": "Dept. of Pathology, Calicut Medical College, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_tissue_showing_fat_necrosis_4X.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/mimics/mimics-005/he-med.webp",
+          "width": 997,
+          "height": 749,
+          "attribution": "Dept. of Pathology, Calicut Medical College, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_tissue_showing_fat_necrosis.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Disrupted adipose lobules replaced by coalescing lipid cysts, foamy histiocytic sheets, multinucleated giant cells, and fibroblastic reaction.",
+        "cytology": "Bland foamy macrophages with small uniform eccentric nuclei lacking cytologic atypia, intermingled with chronic inflammatory cells and hemosiderin.",
+        "ihcPrompt": "Cytokeratin (AE1/AE3) is completely negative in the foamy histiocytes (which are CD68+), definitively ruling out histiocytoid invasive lobular carcinoma."
+      },
+      "diagnosis": "Fat necrosis",
+      "differentials": [
+        {
+          "entity": "Histiocytoid invasive lobular carcinoma",
+          "distinguishingFeatures": "AE1/AE3-positive, CD68-negative cells with eccentric hyperchromatic nuclei infiltrating stroma in single-file cords."
+        },
+        {
+          "entity": "Silicone granuloma",
+          "distinguishingFeatures": "Multivacuolated lipoblast-like cells containing refractile non-birefringent clear droplets around implant capsules."
+        }
+      ],
+      "criteria": [
+        "Anucleate necrotic adipocytes and coalescent lipid-filled spaces",
+        "Dense infiltrate of lipid-laden foamy macrophages (lipophages)",
+        "Multinucleated foreign-body giant cells, lymphocytes, and reactive fibrosis",
+        "Absence of atypical epithelial cells"
+      ],
+      "signOutPearl": "Never mistake lipid-laden macrophages for histiocytoid lobular carcinoma — look for multinucleated giant cells and confirm AE1/AE3 negativity if any doubt remains.",
+      "references": [
+        {
+          "citation": "Rosen's Breast Pathology, 5th ed. Wolters Kluwer; 2021."
+        },
+        {
+          "citation": "Wikimedia Commons open pathology archive.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_tissue_showing_fat_necrosis_4X.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-006",
+      "category": "mimics",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "49-year-old woman with incidental microscopic findings identified within benign breast parenchyma excised for calcifications.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-006/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Collagenous_spherulosis_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/mimics/mimics-006/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Collagenous_spherulosis_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Intraductal cribriform-like spaces formed by basement membrane-like acellular spherules arranged within an expanded benign lobule.",
+        "cytology": "Eosinophilic-to-basophilic fibrillar hyaline spherules surrounded by flattened myoepithelial cells and bland hyperplastic epithelium; no rigid geometric Roman bridges.",
+        "ihcPrompt": "Myoepithelial markers (p63, calponin, SMA) highlight the cells directly rimming the spherules, and PAS/collagen IV highlights the basement membrane material; ER is heterogeneous."
+      },
+      "diagnosis": "Collagenous spherulosis",
+      "differentials": [
+        {
+          "entity": "Cribriform DCIS",
+          "distinguishingFeatures": "True punched-out geometric lumina lined by polarized clonal luminal cells lacking p63/calponin around internal spaces and showing diffuse strong ER / CK5/6 loss."
+        },
+        {
+          "entity": "Adenoid cystic carcinoma",
+          "distinguishingFeatures": "Infiltrative mass-forming tumor with dual basaloid and luminal cells, CD117 positivity, and MYB rearrangement rather than incidental lobular containment."
+        }
+      ],
+      "criteria": [
+        "Acellular concentric or star-like eosinophilic/mucinous basement membrane spherules",
+        "Spherules rimmed directly by myoepithelial cells (p63+, calponin+)",
+        "Incidental microscopic extent within benign lobules or papillomas"
+      ],
+      "signOutPearl": "Collagenous spherulosis is the #1 benign trap mimicking cribriform DCIS and adenoid cystic carcinoma — look for fibrillar basement-membrane material rimmed by myoepithelial cells inside a lobule.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Collagenous_spherulosis_-_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mimics-007",
+      "category": "mimics",
+      "difficulty": "consult",
+      "order": 7,
+      "clinicalStem": "33-year-old parous woman with a tender, erythematous, recurrent unilateral breast mass unresponsive to standard beta-lactam antibiotics; core biopsy obtained.",
+      "heSlides": [
+        {
+          "url": "/slides/mimics/mimics-007/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_cystic_neutrophilic_granulomatous_mastitis,_low_magnification.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/mimics/mimics-007/he-high.webp",
+          "width": 900,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_cystic_neutrophilic_granulomatous_mastitis,_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/mimics/mimics-007/ihc-gram.webp",
+          "width": 1200,
+          "height": 1038,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gram_stain_of_Corynebacterium_in_cystic_neutrophilic_granulomatous_mastitis.jpg",
+          "stain": "Gram stain",
+          "interpretation": "Gram-positive coryneform bacilli (Corynebacterium) arranged in clusters/palisades within the central clear lipid vacuole."
+        }
+      ],
+      "clues": {
+        "architecture": "Lobulocentric granulomatous mastitis containing round clear lipid-like cystic vacuoles surrounded by tight cuffs of neutrophils and outer epithelioid histiocytes.",
+        "cytology": "Mixed suppurative and non-caseating granulomatous inflammation with multinucleated giant cells and no atypical epithelial proliferation.",
+        "ihcPrompt": "Order Gram stain (plus AFB/GMS to exclude mycobacteria and fungi) and carefully inspect the clear central vacuoles at 40x-100x oil for rod-shaped organisms."
+      },
+      "diagnosis": "Cystic neutrophilic granulomatous mastitis",
+      "differentials": [
+        {
+          "entity": "Idiopathic granulomatous mastitis",
+          "distinguishingFeatures": "Lacks the characteristic clear lipid vacuoles cuffed by neutrophils and fails to demonstrate Corynebacterium species."
+        },
+        {
+          "entity": "Inflammatory breast carcinoma",
+          "distinguishingFeatures": "Shows malignant epithelial tumor emboli within dermal lymphatics rather than lobulocentric suppurative granulomas."
+        }
+      ],
+      "criteria": [
+        "Lobulocentric granulomatous inflammation with epithelioid histiocytes and giant cells",
+        "Discrete clear cystic lipid vacuoles tightly rimmed by neutrophils",
+        "Gram-positive coryneform bacilli inside cystic vacuoles (Corynebacterium kroppenstedtii)"
+      ],
+      "signOutPearl": "Whenever you see round clear lipid holes rimmed by a neutrophil halo inside granulomatous mastitis, zoom into the holes on Gram stain — identifying Corynebacterium shifts therapy to lipophilic antibiotics.",
+      "references": [
+        {
+          "citation": "Wu JM, Turashvili G. Cystic neutrophilic granulomatous mastitis: an update. J Clin Pathol. 2020;73(8):445-453."
+        },
+        {
+          "citation": "Mikael Häggström, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_cystic_neutrophilic_granulomatous_mastitis,_high_magnification.jpg"
+        }
+      ]
+    }
+  ]
+}

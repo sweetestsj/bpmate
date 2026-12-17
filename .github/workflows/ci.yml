@@ -45,7 +45,21 @@ jobs:
         run: npm run test:pipeline
 
       - name: Validate Packs
-        run: npm run validate:packs
+        run: npm run validate:packs -- --require-all
 
       - name: Build
         run: npm run build
+
+      - name: Verify SW Precache Excludes Slides and Packs
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const sw = fs.readFileSync('dist/sw.js', 'utf8');
+            const urls = [...sw.matchAll(/url:\s*[\"']([^\"']+)[\"']/g)].map((m) => m[1]);
+            const bad = urls.filter((u) => u.includes('slides/') || u.includes('packs/'));
+            if (urls.length === 0 || urls.length >= 50 || bad.length > 0) {
+              console.error('Unexpected SW precache entries:', { count: urls.length, bad });
+              process.exit(1);
+            }
+            console.log('Verified lightweight SW precache entries:', urls.length);
+          "

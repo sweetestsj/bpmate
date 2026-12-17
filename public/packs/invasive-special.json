@@ -1,0 +1,610 @@
+{
+  "schemaVersion": 1,
+  "category": "invasive-special",
+  "title": "Invasive Carcinomas & Special Types",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "invasive-001",
+      "category": "invasive-special",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "53-year-old woman with an irregular, hypoechoic, posterior-shadowing 2.1 cm mass in the upper outer quadrant; core needle biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-001/he-med.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_intermediate_magnification.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-001/he-high.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-001/ihc-her2.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "GenomeMe Lab Inc., Wikimedia Commons",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her_2_staining_on_patient_breast_cancer_tissue_identified_as_stage_3.jpg",
+          "stain": "HER2",
+          "interpretation": "Strong complete membranous HER2 (3+) positivity across infiltrating invasive carcinoma nests."
+        }
+      ],
+      "clues": {
+        "architecture": "Angulated cords, irregular tubules, and solid nests infiltrating through dense fibroblastic desmoplastic stroma and adipose tissue.",
+        "cytology": "Moderate-to-marked nuclear pleomorphism, hyperchromasia, prominent nucleoli, and mitotic figures without special-type patterns occupying >=90% of the tumor.",
+        "ihcPrompt": "Assess Nottingham grade (tubules, pleomorphism, mitoses), confirm absent myoepithelium if needed (p63/SMMHC), and perform standard ER, PR, HER2, and Ki-67 biomarkers."
+      },
+      "diagnosis": "Invasive breast carcinoma of no special type (NST)",
+      "differentials": [
+        {
+          "entity": "Sclerosing adenosis",
+          "distinguishingFeatures": "Preserves lobulocentric architecture at low power and retains a continuous p63/SMMHC myoepithelial layer."
+        },
+        {
+          "entity": "Invasive lobular carcinoma",
+          "distinguishingFeatures": "Discohesive single-file infiltration lacking tubule formation, E-cadherin negative, and cytoplasmic p120."
+        }
+      ],
+      "criteria": [
+        "Infiltrative cords/nests/glands invading desmoplastic stroma without lobular confinement",
+        "Absence of myoepithelial cells surrounding invasive clusters",
+        "Does not meet >=90% pure threshold for any recognized special histologic subtype",
+        "Requires 3-component Nottingham histologic grading plus ER/PR/HER2"
+      ],
+      "signOutPearl": "Notice the absence of lobulocentric organization and crisp desmoplastic stroma around irregular nests — always check for lymphovascular invasion at the tumor periphery and report Nottingham components systematically.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Sandi Shen et al., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_high_magnification.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-002",
+      "category": "invasive-special",
+      "difficulty": "core",
+      "order": 2,
+      "clinicalStem": "61-year-old woman with a small 0.8 cm spiculated mammographic lesion; core needle biopsy obtained.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-002/he-low.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_tubular_carcinoma,_low_magnification.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-002/he-med.webp",
+          "width": 1040,
+          "height": 772,
+          "attribution": "Mark ong, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:18S08891_tubular_carcinoma_x20a.jpg",
+          "power": "medium",
+          "magnificationLabel": "20x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-002/he-high.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_tubular_carcinoma,_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Haphazard infiltration of well-formed, open, angulated/teardrop glands (>=90% of tumor) embedded in cellular desmoplastic stroma and extending into fat without lobulocentric grouping.",
+        "cytology": "Single layer of uniform low-grade cuboidal cells with minimal nuclear atypia, absent mitoses, and prominent apical cytoplasmic snouts projecting into open lumina.",
+        "ihcPrompt": "Complete absence of p63/SMMHC/calponin around the angulated tubules separates this lesion from sclerosing adenosis, radial scar, and microglandular adenosis (also S100-)."
+      },
+      "diagnosis": "Tubular carcinoma",
+      "differentials": [
+        {
+          "entity": "Radial scar / sclerosing adenosis",
+          "distinguishingFeatures": "Exhibits lobulocentric or zonal radial organization and retains a continuous p63/SMMHC-positive myoepithelial rim."
+        },
+        {
+          "entity": "Microglandular adenosis",
+          "distinguishingFeatures": "Small round (not angulated) glands lacking stromal desmoplasia, containing luminal colloid secretions, and strongly S100-positive / ER-negative."
+        }
+      ],
+      "criteria": [
+        ">=90% well-formed open angulated ('teardrop') tubules lined by a single epithelial layer",
+        "Prominent apical cytoplasmic snouts and grade 1 nuclei",
+        "Desmoplastic stroma without lobulocentric containment",
+        "Complete loss of myoepithelial markers (p63-, SMMHC-); typically strongly ER+/PR+, HER2-"
+      ],
+      "signOutPearl": "Open teardrop/prow-shaped tubules + apical snouts + desmoplasia + absent p63/SMMHC = tubular carcinoma. Confirm >=90% pure tubular architecture before assigning the favorable special-type classification.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Mark ong, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_tubular_carcinoma,_high_magnification.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-003",
+      "category": "invasive-special",
+      "difficulty": "core",
+      "order": 3,
+      "clinicalStem": "63-year-old woman with subtle architectural distortion and vague clinical thickening; core biopsy shows subtle linear stromal hypercellularity.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-003/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-003/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-003/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-003/ihc-ecad.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chromogenic_immunohistochemistry_for_E-cadherin_in_invasive_lobular_carcinoma.jpg",
+          "stain": "E-cadherin",
+          "interpretation": "Complete loss of membranous E-cadherin in single-file infiltrating tumor cells, contrasting with crisp membranous positivity in trapped benign ducts."
+        },
+        {
+          "url": "/slides/invasive-special/invasive-003/ihc-p120.webp",
+          "width": 1200,
+          "height": 1044,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chromogenic_immunohistochemistry_for_p120_in_invasive_lobular_carcinoma.jpg",
+          "stain": "p120",
+          "interpretation": "Diffuse cytoplasmic p120 catenin localization confirms loss of the E-cadherin adherens complex."
+        }
+      ],
+      "clues": {
+        "architecture": "Discohesive single-cell and single-file ('Indian-file') cords infiltrating gently through fibrous stroma and fat with concentric targetoid encircling around benign ducts and minimal desmoplasia.",
+        "cytology": "Small-to-medium uniform cells with eccentric round nuclei, scant cytoplasm, rare intracytoplasmic mucin vacuoles, and low mitotic activity.",
+        "ihcPrompt": "Confirm CDH1 pathway loss using E-cadherin (absent) + p120 (cytoplasmic) along with ER/PR/HER2; watch for subtle residual benign ducts acting as internal controls."
+      },
+      "diagnosis": "Classic invasive lobular carcinoma (ILC)",
+      "differentials": [
+        {
+          "entity": "Invasive carcinoma, NST (tubulolobular / cord-like)",
+          "distinguishingFeatures": "Retains crisp membranous E-cadherin and membranous p120 even when infiltrating in narrow cords."
+        },
+        {
+          "entity": "Chronic inflammation / lymphocytes",
+          "distinguishingFeatures": "CD45+ lymphoid infiltrate lacks eccentric epithelioid cytoplasm, intracytoplasmic mucin, and cytokeratin / GATA3 / ER positivity."
+        }
+      ],
+      "criteria": [
+        "Discohesive single-file linear cords and targetoid periductal growth",
+        "Minimal stromal desmoplastic reaction (making lesion size easy to underestimate)",
+        "Complete membranous loss of E-cadherin and cytoplasmic redistribution of p120",
+        "Typically ER+/PR+ and HER2- (classic variant)"
+      ],
+      "signOutPearl": "Classic lobular carcinoma whispers rather than shouts: subtle linear infiltration between collagen bundles without desmoplasia can look like lymphocytes at 4x — always check targetoid rings and confirm E-cadherin/p120.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron / Mikael Häggström, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Chromogenic_immunohistochemistry_for_E-cadherin_in_invasive_lobular_carcinoma.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-004",
+      "category": "invasive-special",
+      "difficulty": "core",
+      "order": 4,
+      "clinicalStem": "70-year-old woman with a well-circumscribed, soft, gelatinous 2.6 cm breast mass appearing T2-hyperintense on MRI.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-004/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MucinousCarcinoma_LP_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-004/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MucinousCarcinoma_MP_SNP.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-004/he-high.webp",
+          "width": 1200,
+          "height": 899,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MucinousCarcinoma_HP_PA.JPG",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-004/ihc-mucicarmine.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mucinous_Breast_Carcinoma_(mucicarmine_stain)_(4685665498).jpg",
+          "stain": "Mucicarmine",
+          "interpretation": "Bright magenta mucicarmine staining highlights the abundant extracellular epithelial mucin lakes surrounding cohesive carcinoma clusters."
+        }
+      ],
+      "clues": {
+        "architecture": "Well-circumscribed lobules composed of small nests, cribriform clusters, and micropapillary tufts floating freely within abundant pools of pale basophilic extracellular mucin divided by thin fibrous septa.",
+        "cytology": "Uniform low-to-intermediate grade epithelial cells with round nuclei, scant-to-moderate eosinophilic cytoplasm, and rare mitoses.",
+        "ihcPrompt": "Confirm pure (>=90%) extracellular mucinous pattern; typically ER+/PR+ and HER2-, with type B hypercellular variants often expressing synaptophysin/chromogranin."
+      },
+      "diagnosis": "Mucinous (colloid) carcinoma",
+      "differentials": [
+        {
+          "entity": "Mucocele-like lesion",
+          "distinguishingFeatures": "Acellular extravasated mucin lakes lacking suspended cohesive epithelial nests (any detached epithelium is rare, benign, and lined by myoepithelium)."
+        },
+        {
+          "entity": "Mixed mucinous-NST carcinoma",
+          "distinguishingFeatures": "Extracellular mucin component accounts for <90% of the tumor, accompanied by non-mucinous invasive carcinoma."
+        }
+      ],
+      "criteria": [
+        "Clusters of neoplastic epithelial cells suspended in large lakes of extracellular mucin",
+        ">=90% pure mucinous component required for pure mucinous classification",
+        "Mucicarmine and Alcian blue positive extracellular mucin",
+        "Favorable prognosis in pure low-grade ER+/HER2- cases"
+      ],
+      "signOutPearl": "Never call pure mucinous carcinoma on a core biopsy alone! You must examine the entire excised tumor to verify >=90% pure mucinous histology and exclude a mixed NST component.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb / Ed Uthman, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_MucinousCarcinoma_LP_SNP.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-005",
+      "category": "invasive-special",
+      "difficulty": "consult",
+      "order": 5,
+      "clinicalStem": "56-year-old woman with a firm irregular 2.3 cm breast mass and clinically suspicious enlarged ipsilateral axillary lymph nodes.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-005/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Invasive_Micropapillary_Carcinoma_of_the_Breast_(5300124299).jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-005/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Invasive_Micropapillary_Carcinoma_of_the_Breast_(5300722946).jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-005/he-high-2.webp",
+          "width": 1200,
+          "height": 899,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MicropapillaryCarcinoma_Invasive_2_PA.JPG",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Morular/tufted cohesive clusters and hollow tubules lacking fibrovascular cores, suspended inside clear, empty stromal retraction clefts.",
+        "cytology": "Epithelial cells showing reversed ('inside-out') polarity with apical secretory surfaces facing outward toward the surrounding empty stromal space, eosinophilic cytoplasm, and moderate-to-high nuclear grade.",
+        "ihcPrompt": "EMA (MUC1) highlights the outer stromal-facing cell membrane of each morule ('inside-out' staining), and D2-40 is negative around the clear spaces (confirming stromal retraction artifact rather than true LVI)."
+      },
+      "diagnosis": "Invasive micropapillary carcinoma",
+      "differentials": [
+        {
+          "entity": "Lymphovascular invasion (LVI) by NST",
+          "distinguishingFeatures": "Tumor emboli lie inside true D2-40+/CD31+ endothelial-lined vessels rather than artifactual stromal spaces."
+        },
+        {
+          "entity": "Invasive papillary carcinoma",
+          "distinguishingFeatures": "Contains true central fibrovascular stromal cores within the papillae."
+        },
+        {
+          "entity": "Metastatic ovarian serous carcinoma",
+          "distinguishingFeatures": "WT1+/PAX8+ and GATA3-/ER- (though ER can be positive in both, PAX8/WT1/GATA3 panel resolves)."
+        }
+      ],
+      "criteria": [
+        "Morular/micropapillary epithelial clusters devoid of fibrovascular cores",
+        "Prominent empty clear stromal clefts surrounding each tumor cluster",
+        "Reversed ('inside-out') apical polarity demonstrated by EMA/MUC1 on the outer surface",
+        "High propensity for true lymphovascular invasion and axillary nodal metastases"
+      ],
+      "signOutPearl": "Even a focal invasive micropapillary component confers high lymphotropism — verify true LVI separately with D2-40 because the retraction clefts themselves mimic lymphatic spaces on H&E.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Ed Uthman, M.D. / Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Invasive_Micropapillary_Carcinoma_of_the_Breast_(5300124299).jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-006",
+      "category": "invasive-special",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "60-year-old woman with a slow-growing 1.7 cm spiculated mass on screening mammography; excision specimen reviewed.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-006/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_CribriformCarcinoma_LP_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-006/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_CribriformCarcinoma_MP_SNP.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-006/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_CribriformCarcinoma_HP_SNP.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Infiltrating angular and irregular islands (>=90% of tumor) perforated by crisp sieve-like cribriform lumina embedded in fibrous desmoplastic stroma.",
+        "cytology": "Low-grade uniform cuboidal epithelial cells with mild pleomorphism, rare mitoses, and focal apical snouts lining the punched-out spaces.",
+        "ihcPrompt": "Complete absence of p63/SMMHC/calponin around the invasive cribriform islands (excluding cribriform DCIS); strongly ER+/PR+, HER2-, and CD117-negative (excluding adenoid cystic carcinoma)."
+      },
+      "diagnosis": "Invasive cribriform carcinoma",
+      "differentials": [
+        {
+          "entity": "Cribriform DCIS",
+          "distinguishingFeatures": "Smooth rounded duct contours completely encircled by an intact p63/SMMHC-positive myoepithelial rim."
+        },
+        {
+          "entity": "Adenoid cystic carcinoma",
+          "distinguishingFeatures": "True pseudocysts containing basement-membrane matrix, biphasic myoepithelial+luminal population (p63+/CD117+), and triple-negative receptor profile."
+        }
+      ],
+      "criteria": [
+        ">=90% invasive carcinoma exhibiting a sieve-like cribriform growth pattern",
+        "Low nuclear grade and low mitotic rate",
+        "Absent peripheral myoepithelial rim (p63-, SMMHC-)",
+        "Strongly ER+/PR+, HER2-, with excellent prognosis"
+      ],
+      "signOutPearl": "Invasive cribriform carcinoma looks remarkably like low-grade cribriform DCIS on medium power — jagged contours and stromal desmoplasia should trigger p63/SMMHC to prove absence of myoepithelium.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_CribriformCarcinoma_MP_SNP.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-007",
+      "category": "invasive-special",
+      "difficulty": "consult",
+      "order": 7,
+      "clinicalStem": "64-year-old woman presenting with a painful, firm, 2.0 cm subareolar nodule; core biopsy shows a triple-negative biomarker profile.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-007/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_AdenoidCysticCarcinoma_LP_CTR.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-007/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_AdenoidCysticCarcinoma_MP_CTR.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-007/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_AdenoidCysticCarcinoma_2_HP_CTR.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Infiltrative cribriform, tubular, and solid nests containing two distinct types of spaces: true glandular lumina and larger pseudocysts filled with pale basophilic myxoid/hyaline basement-membrane cylinders.",
+        "cytology": "Biphasic cell population combining eosinophilic ductal luminal cells around true lumina with hyperchromatic basaloid/myoepithelial cells lining the basement-membrane pseudocysts.",
+        "ihcPrompt": "Verify dual lineage: luminal cells are CD117 (c-KIT)+/CK7+, while basaloid myoepithelial cells are p63+/SMA+/SOX10+; ER/PR/HER2 are typically triple-negative despite indolent behavior."
+      },
+      "diagnosis": "Adenoid cystic carcinoma of the breast",
+      "differentials": [
+        {
+          "entity": "Invasive cribriform carcinoma",
+          "distinguishingFeatures": "Lacks basophilic basement-membrane pseudocysts and biphasic p63+/CD117+ compartmentalization; strongly ER+/PR+."
+        },
+        {
+          "entity": "Collagenous spherulosis",
+          "distinguishingFeatures": "Microscopic, non-mass-forming intralobular finding rather than an infiltrative mass-forming tumor."
+        }
+      ],
+      "criteria": [
+        "Biphasic luminal epithelial (CD117+/CK7+) and basaloid/myoepithelial (p63+/SMA+) cells",
+        "Dual lumen types: true mucin-containing glandular lumina and PAS+ basement-membrane pseudocysts",
+        "Driven by MYB::NFIB fusion (t(6;9)) in the classic variant",
+        "Indolent clinical course despite ER-/PR-/HER2- triple-negative phenotype"
+      ],
+      "signOutPearl": "Never recommend aggressive triple-negative chemotherapy on morphology alone — recognizing biphasic cribriform cylinders (p63+/CD117+ plus ER-/PR-/HER2-) identifies classic adenoid cystic carcinoma, which has an excellent prognosis.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_AdenoidCysticCarcinoma_MP_CTR.jpg"
+        }
+      ]
+    },
+    {
+      "id": "invasive-008",
+      "category": "invasive-special",
+      "difficulty": "consult",
+      "order": 8,
+      "clinicalStem": "31-year-old woman presenting with a slow-growing, well-circumscribed 1.5 cm retroareolar breast lump; excisional biopsy submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/invasive-special/invasive-008/he-low.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_secretory_carcinoma,_low_magnification.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/invasive-special/invasive-008/he-high.webp",
+          "width": 1160,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_secretory_carcinoma,_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Microcystic, tubular, and papillary-cystic spaces forming circumscribed lobules divided by dense fibrous bands and focal infiltrative edges.",
+        "cytology": "Bland polygonal cells with abundant pale granular-to-vacuolated ('bubbly') cytoplasm containing abundant homogeneous, bright pink/eosinophilic thyroid-follicle-like intraluminal and intracytoplasmic secretions.",
+        "ihcPrompt": "Strong diffuse S100, mammaglobin, SOX10, and pan-TRK immunoreactivity (reflecting ETV6::NTRK3 fusion); typically triple-negative or weakly ER+."
+      },
+      "diagnosis": "Secretory carcinoma of the breast",
+      "differentials": [
+        {
+          "entity": "Lactational adenoma",
+          "distinguishingFeatures": "Preserved lobulocentric acinar architecture, intact p63/SMMHC myoepithelium, and lipid-rich secretory vacuoles without dense PAS-diastase eosinophilic colloid."
+        },
+        {
+          "entity": "Acinic cell carcinoma",
+          "distinguishingFeatures": "Coarse amphophilic zymogen granules (DOG1+/lysozyme+), lacks ETV6::NTRK3 fusion and pan-TRK expression."
+        }
+      ],
+      "criteria": [
+        "Microcystic/tubular architecture with abundant eosinophilic PAS+ diastase-resistant luminal secretions",
+        "Vacuolated bubbly tumor cells with low-grade nuclei and minimal mitoses",
+        "S100+, mammaglobin+, pan-TRK+ driven by t(12;15) ETV6::NTRK3 translocation"
+      ],
+      "signOutPearl": "Thyroid-follicle-like pink secretions + bubbly cytoplasm + S100/pan-TRK positivity in a triple-negative breast tumor point directly to ETV6::NTRK3 secretory carcinoma, an actionable target for TRK inhibitors.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_secretory_carcinoma,_high_magnification.jpg"
+        }
+      ]
+    }
+  ]
+}

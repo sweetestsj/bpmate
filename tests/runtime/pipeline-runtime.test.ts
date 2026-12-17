@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CATEGORIES, type CategoryPack } from '../../src/core';
+import { hasDiagnosisSpoiler } from '../../scripts/validate-packs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const TSX_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'tsx');
@@ -27,36 +28,71 @@ afterEach(() => {
 });
 
 describe('Tier 3 real-runtime: validate-packs CLI & Python split+optimize round-trip', () => {
-  it('runs scripts/validate-packs.ts CLI cleanly against repo public/ and fails on --require-all when packs are unpopulated', () => {
-    const stdout = execFileSync(TSX_BIN, [VALIDATE_PACKS_SCRIPT, '--json'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    });
-    const parsed = JSON.parse(stdout) as { ok: boolean; packsChecked: number };
-    expect(parsed.ok).toBe(true);
-
-    // When public/packs is empty (Phase 2), --require-all must fail non-zero cleanly
+  it('runs scripts/validate-packs.ts --require-all CLI cleanly against populated repo public/ with zero orphaned slides', () => {
     const packsDir = path.join(REPO_ROOT, 'public', 'packs');
+    const slidesDir = path.join(REPO_ROOT, 'public', 'slides');
     const hasAllSix =
       fs.existsSync(packsDir) &&
       CATEGORIES.every((c) => fs.existsSync(path.join(packsDir, `${c.id}.json`)));
+    expect(hasAllSix).toBe(true);
 
-    if (!hasAllSix) {
-      let exitCode = 0;
-      try {
-        execFileSync(TSX_BIN, [VALIDATE_PACKS_SCRIPT, '--require-all'], {
-          cwd: REPO_ROOT,
-          encoding: 'utf8',
-          stdio: 'pipe',
-        });
-      } catch (err) {
-        exitCode = (err as { status?: number }).status ?? 1;
+    const stdout = execFileSync(TSX_BIN, [VALIDATE_PACKS_SCRIPT, '--require-all', '--json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    const parsed = JSON.parse(stdout) as {
+      ok: boolean;
+      packsChecked: number;
+      casesChecked: number;
+      slidesChecked: number;
+      missingCategories: string[];
+      errors: string[];
+    };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.packsChecked).toBe(6);
+    expect(parsed.casesChecked).toBeGreaterThanOrEqual(40);
+    expect(parsed.slidesChecked).toBeGreaterThanOrEqual(120);
+    expect(parsed.missingCategories).toEqual([]);
+    expect(parsed.errors).toEqual([]);
+
+    const referencedSlideUrls = new Set<string>();
+    for (const cat of CATEGORIES) {
+      const pack = JSON.parse(
+        fs.readFileSync(path.join(packsDir, `${cat.id}.json`), 'utf8'),
+      ) as CategoryPack;
+      expect(pack.cases.some((c) => c.difficulty === 'core')).toBe(true);
+      expect(pack.cases.some((c) => c.difficulty === 'consult')).toBe(true);
+      for (const c of pack.cases) {
+        for (const s of [...c.heSlides, ...c.ihcSlides]) {
+          referencedSlideUrls.add(s.url);
+          expect(hasDiagnosisSpoiler(s.attribution, c.diagnosis)).toBe(false);
+        }
+        for (const ihc of c.ihcSlides) {
+          expect(ihc.stain).not.toMatch(
+            /(?:1\+|2\+|3\+|amplified|non-amplified|positive|negative|loss)/i,
+          );
+        }
       }
-      expect(exitCode).not.toBe(0);
     }
+
+    const diskSlideUrls = new Set<string>();
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.isFile()) {
+          diskSlideUrls.add(`/${path.relative(path.join(REPO_ROOT, 'public'), full)}`);
+        }
+      }
+    };
+    walk(slidesDir);
+    expect([...diskSlideUrls].filter((u) => !referencedSlideUrls.has(u))).toEqual([]);
   });
 
-  it('round-trips a generated 2x2 composite PNG through split_panels.py -> optimize_slide.py -> validate-packs.ts CLI', () => {
+  it(
+    'round-trips a generated 2x2 composite PNG through split_panels.py -> optimize_slide.py -> validate-packs.ts CLI',
+    () => {
     const workspace = makeTempDir('bpmate-rt-pipeline-');
     const compositePath = path.join(workspace, 'composite_2x2.png');
     const splitDir = path.join(workspace, 'split');
@@ -251,11 +287,13 @@ canvas.save(${JSON.stringify(compositePath)}, format='PNG')
       badExit = (err as { status?: number }).status ?? 1;
     }
     expect(badExit).not.toBe(0);
-  });
+    },
+    15_000,
+  );
 
-  it('verifies CI workflow wires validate:packs and test:pipeline', () => {
+  it('verifies CI workflow wires validate:packs -- --require-all and test:pipeline', () => {
     const ciYaml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
-    expect(ciYaml).toContain('npm run validate:packs');
+    expect(ciYaml).toContain('npm run validate:packs -- --require-all');
     expect(ciYaml).toContain('npm run test:pipeline');
     expect(ciYaml).toContain('scripts/pipeline/requirements.txt');
   });

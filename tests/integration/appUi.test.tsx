@@ -8,6 +8,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { IDBFactory } from 'fake-indexeddb';
 import { Profiler } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1348,6 +1350,105 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     });
     expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 0/4');
     expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('H&E · Low');
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('loads real populated public/packs/*.json into App UI and enforces hidden-IHC and spoiler-free invariants', async () => {
+    const repoRoot = path.resolve(import.meta.dirname, '..', '..');
+    const packsDir = path.join(repoRoot, 'public', 'packs');
+
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'mimics', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: async (url) => {
+        const match = /^\/packs\/([^/?#]+\.json)$/.exec(url);
+        if (match?.[1]) {
+          const packPath = path.join(packsDir, match[1]);
+          if (fs.existsSync(packPath)) {
+            return new Response(fs.readFileSync(packPath, 'utf8'), { status: 200 });
+          }
+        }
+        return new Response('Not Found', { status: 404 });
+      },
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    // Real mimics-001 (Sclerosing adenosis) renders H&E at Step 0 with diagnosis omitted
+    await waitFor(() => {
+      expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+        'Mimics · 01/07',
+      );
+    });
+    expect(screen.queryByText(/Sclerosing adenosis/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('img').getAttribute('src')).toBe(
+      '/slides/mimics/mimics-001/he-low.webp',
+    );
+
+    // Jump to mimics-003 (Tubular adenoma with p63 + SMMHC) via Category Map
+    fireEvent.click(screen.getByRole('button', { name: 'Category Map' }));
+    const modal = screen.getByTestId('category-map-modal');
+    fireEvent.click(within(modal).getByRole('button', { name: /34-year-old woman/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+        'Mimics · 03/07',
+      );
+    });
+
+    // Hidden-IHC invariant: p63 & SMMHC must not be in DOM before Step 3
+    expect(screen.queryByText('SMMHC')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tubular adenoma/i)).not.toBeInTheDocument();
+
+    // Spoiler-free attribution popover at Step 0
+    fireEvent.click(screen.getByRole('button', { name: 'Slide attribution and license' }));
+    const attrPopover = screen.getByTestId('attribution-popover');
+    expect(attrPopover).toHaveTextContent('Ed Uthman');
+    expect(attrPopover).toHaveTextContent('CC-BY 2.0');
+    expect(attrPopover).not.toHaveTextContent(/Tubular adenoma/i);
+
+    // Unlock Step 3 (Order IHC) -> reveals p63 & SMMHC slides
+    fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('IHC · p63');
+    fireEvent.click(screen.getByRole('tab', { name: 'SMMHC' }));
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('IHC · SMMHC');
+    expect(screen.getByRole('img').getAttribute('src')).toBe(
+      '/slides/mimics/mimics-003/he-ihc-smmhc.webp',
+    );
+
+    // Unlock Step 4 -> reveals diagnosis
+    fireEvent.click(screen.getByRole('button', { name: /Sign-Out Diagnosis/i }));
+    expect(screen.getByTestId('ladder-diagnosis-panel')).toHaveTextContent(
+      'Tubular adenoma of the breast',
+    );
+
+    // Switch to biomarkers-other and verify Consult & Rare filtering works on real pack
+    fireEvent.click(screen.getByRole('button', { name: 'Category Map' }));
+    fireEvent.click(
+      within(screen.getByTestId('category-card-biomarkers-other')).getByRole('button', {
+        name: 'Open Category',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+        'Biomarkers/Other · 01/08',
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Consult & Rare' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+        'Biomarkers/Other · 01/05',
+      );
+    });
 
     store.dispose();
     loader.dispose();

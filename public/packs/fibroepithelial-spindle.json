@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "category": "fibroepithelial-spindle",
+  "title": "Fibroepithelial & Spindle Cell Lesions",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "fibro-001",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "24-year-old woman with a mobile, smooth-bordered 2.2 cm ovoid breast mass on ultrasound; surgical excision performed.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-001/he-low.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_fibroadenoma_with_variable_gland_compression.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-001/he-med.webp",
+          "width": 891,
+          "height": 631,
+          "attribution": "Dept. of Pathology, Calicut Medical College, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fibroadenoma_10X.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-001/he-high.webp",
+          "width": 734,
+          "height": 552,
+          "attribution": "Dept. of Pathology, Calicut Medical College, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fibroadenoma_20X.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Well-circumscribed biphasic fibroepithelial nodule exhibiting both pericanalicular (round open ducts) and intracanalicular (cleft-like compressed branching ducts) growth patterns.",
+        "cytology": "Uniformly hypocellular-to-mildly cellular myxoid/fibrous stroma lacking stromal overgrowth, nuclear pleomorphism, or elevated mitotic figures; epithelium retains benign bilayer.",
+        "ihcPrompt": "No IHC required for classic fibroadenoma; assess stromal cellularity, mitoses, and leaf-like architecture across the entire lesion to exclude phyllodes tumor."
+      },
+      "diagnosis": "Fibroadenoma",
+      "differentials": [
+        {
+          "entity": "Benign phyllodes tumor",
+          "distinguishingFeatures": "Pronounced club-like / leaf-like stromal fronds protruding into dilated clefts, increased stromal cellularity (especially periductal condensation), and infiltrative pushing margins."
+        },
+        {
+          "entity": "Hamartoma",
+          "distinguishingFeatures": "Disorganized lobules, fat, and fibrous stroma mimicking normal breast ('breast within a breast')."
+        }
+      ],
+      "criteria": [
+        "Sharp circumscription with pushing non-infiltrative capsule-like margin",
+        "Balanced pericanalicular and/or intracanalicular fibroepithelial architecture",
+        "Uniform bland stromal cellularity without leaf-like stromal fronds or stromal overgrowth"
+      ],
+      "signOutPearl": "Cellular fibroadenomas in young patients can show homogeneously brisk stromal cellularity — always look for true leaf-like fronds, periductal stromal condensation, and mitotic figures before upgrading to phyllodes.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Dept. of Pathology, Calicut Medical College, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_fibroadenoma_with_variable_gland_compression.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-002",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "core",
+      "order": 2,
+      "clinicalStem": "42-year-old woman with a rapidly enlarging, lobulated 4.5 cm breast mass previously interpreted as fibroepithelial lesion on core needle biopsy.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-002/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Phyllodes_tumour_-_very_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "2x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-002/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_benign_phyllodes_tumor_with_mildly_increased_stromal_cellularity.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-002/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Phyllodes_tumor_with_mild_stromal_atypia.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Exaggerated intracanalicular growth forming broad, bulbous leaf-like stromal projections protruding into epithelium-lined clefts, with patchy stromal condensation beneath epithelium.",
+        "cytology": "Mildly hypercellular bland spindle-cell stroma with minimal nuclear atypia, <5 mitoses per 10 HPF, and no stromal overgrowth.",
+        "ihcPrompt": "Assess margins, stromal cellularity, atypia, mitotic count (<5/10 HPF), and absence of stromal overgrowth across the excised specimen."
+      },
+      "diagnosis": "Benign phyllodes tumor",
+      "differentials": [
+        {
+          "entity": "Cellular fibroadenoma",
+          "distinguishingFeatures": "Lacks well-developed leaf-like fronds, subepithelial stromal condensation, and pushing/focal tongue-like fat extension."
+        },
+        {
+          "entity": "Borderline phyllodes tumor",
+          "distinguishingFeatures": "Moderate stromal cellularity/atypia, 5-9 mitoses/10 HPF, and focal permeative borders."
+        }
+      ],
+      "criteria": [
+        "Well-formed leaf-like architecture with epithelium-lined clefts",
+        "Mild-to-moderate stromal hypercellularity often accentuated subepithelially",
+        "Mild nuclear atypia and <5 mitoses/10 HPF",
+        "Absence of stromal overgrowth"
+      ],
+      "signOutPearl": "Core biopsies cannot reliably separate cellular fibroadenoma from benign phyllodes — always recommend complete excision when leaf-like stromal fronds or subepithelial stromal condensation appear on core.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron / PMC13803898.",
+          "url": "https://commons.wikimedia.org/wiki/File:Phyllodes_tumour_-_very_low_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-003",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "consult",
+      "order": 3,
+      "clinicalStem": "54-year-old woman with a rapidly growing 8.0 cm painless breast mass; wide local excision submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-003/he-low.webp",
+          "width": 1200,
+          "height": 891,
+          "attribution": "Mark ong, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Malignant_phyllodes_tumour.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-003/he-high.webp",
+          "width": 1200,
+          "height": 891,
+          "attribution": "Mark ong, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Malignant_phyllodes_tumour_high_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Markedly hypercellular sarcomatoid stroma exhibiting stromal overgrowth (pure stroma filling a 4x field without epithelium), permeative margins, and residual leaf-like epithelial clefts.",
+        "cytology": "Markedly pleomorphic spindle cells with hyperchromatic irregular nuclei and brisk mitotic activity (>=10 mitoses per 10 HPF).",
+        "ihcPrompt": "CRITICAL PITFALL: Always run broad cytokeratin cocktails (AE1/AE3, CK5/6, 34betaE12) plus p63 on high-grade spindle lesions to exclude spindle-cell metaplastic carcinoma!"
+      },
+      "diagnosis": "Malignant phyllodes tumor",
+      "differentials": [
+        {
+          "entity": "Spindle cell metaplastic carcinoma",
+          "distinguishingFeatures": "Lacks residual benign leaf-like epithelial clefts and shows epithelial/myoepithelial immunoreactivity (AE1/AE3+, p63+, CK5/6+)."
+        },
+        {
+          "entity": "Primary breast sarcoma (NOS)",
+          "distinguishingFeatures": "Entirely lacks benign phyllodes epithelial clefts even after extensive sampling (CD34 often negative; heterologous elements without epithelial clefts)."
+        }
+      ],
+      "criteria": [
+        "Marked diffuse stromal cellularity and marked stromal nuclear pleomorphism",
+        "Stromal overgrowth (100% stroma in a 4x low-power field)",
+        "Brisk mitotic rate (>=10 mitoses / 10 HPF) and infiltrative margins",
+        "Negative broad-spectrum cytokeratins and p63 in the malignant stromal cells"
+      ],
+      "signOutPearl": "Whenever a breast tumor shows malignant spindle-cell overgrowth, sample thoroughly for benign leaf-like epithelial clefts AND run a broad keratin/p63 panel — malignant phyllodes is keratin-negative, whereas metaplastic carcinoma is keratin/p63-positive.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mark ong / PMC13803898.",
+          "url": "https://commons.wikimedia.org/wiki/File:Malignant_phyllodes_tumour_high_magnification.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-004",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "core",
+      "order": 4,
+      "clinicalStem": "39-year-old premenopausal woman with a painless, circumscribed 3.2 cm palpable breast mass on ultrasound; surgical excision performed.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-004/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pseudoangiomatous_stromal_hyperplasia_-a-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-004/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pseudoangiomatous_stromal_hyperplasia_-a-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-004/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pseudoangiomatous_stromal_hyperplasia_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Complex, anastomosing, empty slit-like spaces dissecting through dense keloid-like hyalinized interlobular and intralobular collagenous stroma.",
+        "cytology": "Slit-like spaces are lined by widely spaced, bland flattened spindle-shaped myofibroblasts and are notably devoid of red blood cells, cytologic atypia, or mitoses.",
+        "ihcPrompt": "Spindle cells are positive for CD34, SMA, and PR, while strictly negative for endothelial markers CD31 and ERG (excluding low-grade angiosarcoma)."
+      },
+      "diagnosis": "Pseudoangiomatous stromal hyperplasia (PASH)",
+      "differentials": [
+        {
+          "entity": "Low-grade mammary angiosarcoma",
+          "distinguishingFeatures": "True vascular channels filled with erythrocytes, infiltrating fat, lined by plump hyperchromatic endothelial cells positive for CD31 and ERG."
+        },
+        {
+          "entity": "Artifactual stromal shrinkage clefts",
+          "distinguishingFeatures": "Irregular unlined tears around collagen bundles lacking flat CD34+ myofibroblastic lining."
+        }
+      ],
+      "criteria": [
+        "Anastomosing empty slit-like pseudovascular spaces in dense collagenous stroma",
+        "Absence of red blood cells inside the spaces",
+        "Bland flattened myofibroblastic lining without nuclear hyperchromasia or mitoses",
+        "CD34+/PR+ myofibroblasts; negative for endothelial markers CD31 and ERG"
+      ],
+      "signOutPearl": "CD34 highlights BOTH PASH myofibroblasts and angiosarcoma endothelium — never rely on CD34 alone to rule out angiosarcoma; use CD31 and ERG!",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Pseudoangiomatous_stromal_hyperplasia_-_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-005",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "consult",
+      "order": 5,
+      "clinicalStem": "62-year-old man presenting with a painless, well-circumscribed 3.0 cm firm unilateral breast mass; surgical excision performed.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-005/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mammary_myofibroblastoma_-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-005/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mammary_myofibroblastoma_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-005/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mammary_myofibroblastoma_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Sharply circumscribed, unencapsulated benign mesenchymal tumor composed of short intersecting fascicles of spindle cells separated by thick, eosinophilic ropey/hyalinized collagen bundles and variable mature adipocytes.",
+        "cytology": "Uniform bland spindle-to-oval cells with pale eosinophilic cytoplasm, oval nuclei with occasional nuclear grooves, and rare-to-absent mitoses; no entrapped mammary ducts.",
+        "ihcPrompt": "Classic immunophenotype is CD34+, desmin+, ER/PR+, and loss of nuclear Rb1 (13q14 deletion), while negative for cytokeratins, S100, and nuclear beta-catenin."
+      },
+      "diagnosis": "Mammary myofibroblastoma",
+      "differentials": [
+        {
+          "entity": "Desmoid-type fibromatosis",
+          "distinguishingFeatures": "Infiltrative long sweeping fascicles dissecting fat and ducts, desmin-negative, and nuclear beta-catenin positive."
+        },
+        {
+          "entity": "Spindle cell lipoma",
+          "distinguishingFeatures": "Morphologically identical (and shares 13q14 Rb1 loss) with CD34 positivity, but typically desmin-negative and classically arises in posterior neck/back."
+        },
+        {
+          "entity": "Solitary fibrous tumor",
+          "distinguishingFeatures": "Staghorn hemangiopericytoma-like vessels and strong nuclear STAT6 positivity."
+        }
+      ],
+      "criteria": [
+        "Well-circumscribed pushing borders lacking entrapped ducts",
+        "Short haphazard intersecting fascicles interspersed with thick hyalinized collagen bundles",
+        "Co-expression of CD34 and desmin with ER/PR positivity and Rb1 loss"
+      ],
+      "signOutPearl": "Short fascicles + thick ropey eosinophilic collagen + circumscribed borders in an older adult breast mass = think mammary myofibroblastoma and order CD34 + desmin + Rb1.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Mammary_myofibroblastoma_-_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-006",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "37-year-old woman with a firm, ill-defined 3.5 cm painless breast mass fixed near the pectoral fascia, suspicious for carcinoma on mammography.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-006/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Desmoid_tumour_--_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-006/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Desmoid_tumour_--_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-006/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Desmoid_tumour_--_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-006/ihc-bcat.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Desmoid_tumour_-_beta-catenin_--_high_mag.jpg",
+          "stain": "beta-catenin",
+          "interpretation": "Aberrant strong nuclear (in addition to cytoplasmic) beta-catenin staining in the bland spindle cells confirms CTNNB1/APC pathway activation."
+        }
+      ],
+      "clues": {
+        "architecture": "Long, sweeping, parallel fascicles of myofibroblastic spindle cells with finger-like infiltrative margins extending into adipose tissue and encircling normal breast ducts.",
+        "cytology": "Cytologically bland elongated fibroblasts/myofibroblasts with uniform pale vesicular nuclei, abundant collagenous matrix, peripheral lymphoid aggregates, and absence of atypical mitoses.",
+        "ihcPrompt": "Order beta-catenin (looking specifically for nuclear expression) alongside broad cytokeratins and p63 to definitively distinguish from fibromatosis-like metaplastic carcinoma."
+      },
+      "diagnosis": "Desmoid-type fibromatosis",
+      "differentials": [
+        {
+          "entity": "Fibromatosis-like metaplastic carcinoma",
+          "distinguishingFeatures": "Morphologically nearly identical on H&E! Expresses broad cytokeratins (AE1/AE3, CK5/6, 34betaE12) and p63, and typically lacks diffuse nuclear beta-catenin."
+        },
+        {
+          "entity": "Nodular fasciitis",
+          "distinguishingFeatures": "Rapidly growing, tissue-culture-like feathering stroma with extravasated RBCs, USP6 rearrangement, and negative nuclear beta-catenin."
+        }
+      ],
+      "criteria": [
+        "Long sweeping fascicles of bland spindle cells infiltrating fat and parenchyma",
+        "Nuclear beta-catenin positivity (present in ~80% of mammary cases)",
+        "Negative for cytokeratins, p63, and CD34"
+      ],
+      "signOutPearl": "NEVER sign out a bland infiltrative spindle cell lesion of the breast as desmoid fibromatosis without running BOTH nuclear beta-catenin AND a broad cytokeratin/p63 panel to rule out fibromatosis-like metaplastic carcinoma!",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Desmoid_tumour_-_beta-catenin_--_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "fibro-007",
+      "category": "fibroepithelial-spindle",
+      "difficulty": "consult",
+      "order": 7,
+      "clinicalStem": "66-year-old woman with a 2.6 cm spiculated, irregular breast mass on diagnostic mammography; core biopsy reveals a deceptively bland spindle lesion.",
+      "heSlides": [
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-007/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MetaplasticCarcinoma_FibromatosisType_LP_12BR***.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-007/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MetaplasticCarcinoma_FibromatosisType_MP_12BR***.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/fibroepithelial-spindle/fibro-007/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_MetaplasticCarcinoma_FibromatosisType_HP_12BR***.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Wavy fascicles and interlocking cords of bland spindle cells infiltrating adipose tissue and surrounding benign ducts, accompanied by scattered lymphoid aggregates and occasional small squamous/epithelioid clusters.",
+        "cytology": "Mildly atypical-to-deceptively bland spindle cells with pale eosinophilic cytoplasm, minimal pleomorphism, and low mitotic rate.",
+        "ihcPrompt": "Essential diagnostic panel: broad-spectrum keratins (AE1/AE3, CK5/6, 34betaE12, MNF116) plus p63 are positive (often patchy/focal!), whereas nuclear beta-catenin is negative; ER/PR/HER2 are triple-negative."
+      },
+      "diagnosis": "Fibromatosis-like metaplastic spindle cell carcinoma",
+      "differentials": [
+        {
+          "entity": "Desmoid-type fibromatosis",
+          "distinguishingFeatures": "Positive for nuclear beta-catenin and completely negative for cytokeratins and p63."
+        },
+        {
+          "entity": "Scar / reactive myofibroblastic proliferation",
+          "distinguishingFeatures": "Zonal maturation, hemosiderin/fat necrosis, and complete absence of cytokeratin and p63 expression in the spindle cells."
+        }
+      ],
+      "criteria": [
+        "Bland-appearing spindle cell proliferation (>90% of tumor) resembling fibromatosis",
+        "Immunoreactivity for p63 and/or high-molecular-weight cytokeratins (CK5/6, 34betaE12) or AE1/AE3",
+        "Triple-negative receptor profile (ER-/PR-/HER2-); lower nodal risk than high-grade metaplastic carcinoma but high local recurrence risk"
+      ],
+      "signOutPearl": "Keratin staining in fibromatosis-like metaplastic carcinoma can be focal — use at least TWO broad keratins (e.g., AE1/AE3 + CK5/6 or 34betaE12) PLUS p63 before calling any bland breast spindle proliferation benign.",
+      "references": [
+        {
+          "citation": "Gobbi H et al. Metaplastic breast tumors with a dominant fibromatosis-like phenotype. Am J Surg Pathol. 1999;23(11):1345-1356."
+        },
+        {
+          "citation": "Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_MetaplasticCarcinoma_FibromatosisType_HP_12BR***.jpg"
+        }
+      ]
+    }
+  ]
+}

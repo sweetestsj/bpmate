@@ -1,0 +1,447 @@
+{
+  "schemaVersion": 1,
+  "category": "papillary",
+  "title": "Papillary Lesions",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "papillary-001",
+      "category": "papillary",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "44-year-old woman presenting with spontaneous unilateral bloody nipple discharge and a 1.1 cm well-circumscribed retroareolar nodule on ultrasound.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-001/he-low.webp",
+          "width": 1142,
+          "height": 1200,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_IntraductalPapilloma_LP_PA.JPG",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-001/he-med.webp",
+          "width": 1200,
+          "height": 1041,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_IntraductalPapilloma_MP_PA.JPG",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/papillary/papillary-001/he-high.webp",
+          "width": 1200,
+          "height": 1001,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_IntraductalPapilloma_HP_PA.JPG",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/papillary/papillary-001/ihc-p63.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "KGH, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Intraductal_papilloma_histopathology_(3)_p63.JPG",
+          "stain": "p63",
+          "interpretation": "Continuous nuclear p63 staining tracks smoothly along every arborizing fibrovascular core as well as the outer duct wall."
+        }
+      ],
+      "clues": {
+        "architecture": "Well-circumscribed intraductal neoplasm composed of broad, arborizing fibrovascular cores projecting into a dilated duct lumen.",
+        "cytology": "Dual-layer epithelial lining comprising benign cuboidal-to-columnar luminal cells resting on a continuous outer layer of basal myoepithelial cells without monotonous clonal proliferation.",
+        "ihcPrompt": "Order myoepithelial IHC (p63 / SMMHC) plus CK5/6 to confirm continuous myoepithelial lining along the fibrovascular fronds and exclude focal atypical ductal proliferation."
+      },
+      "diagnosis": "Intraductal papilloma",
+      "differentials": [
+        {
+          "entity": "Papillary DCIS",
+          "distinguishingFeatures": "Slender delicate fibrovascular cores lined by a monomorphic clonal luminal population lacking myoepithelial cells along the fronds (while retaining p63 at the outer duct wall)."
+        },
+        {
+          "entity": "Encapsulated papillary carcinoma",
+          "distinguishingFeatures": "Lacks myoepithelial cells both along the internal papillae and around the outer fibrous capsule."
+        }
+      ],
+      "criteria": [
+        "Broad branching fibrovascular cores within a dilated duct",
+        "Dual luminal and myoepithelial lining covering the papillary fronds",
+        "Continuous p63/SMMHC positivity along fibrovascular cores and duct periphery",
+        "Absence of monotonous CK5/6-negative atypical epithelial proliferation >=3 mm"
+      ],
+      "signOutPearl": "For every papillary lesion, assess myoepithelium in TWO locations: along the internal fibrovascular fronds AND at the outer duct wall. Retained p63 in both sites defines a benign papilloma.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb / KGH, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Intraductal_papilloma_histopathology_(3)_p63.JPG"
+        }
+      ]
+    },
+    {
+      "id": "papillary-002",
+      "category": "papillary",
+      "difficulty": "core",
+      "order": 2,
+      "clinicalStem": "57-year-old woman with a retroareolar cystic-solid complex lesion and serous nipple discharge; excisional biopsy submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-002/he-low.webp",
+          "width": 1200,
+          "height": 1166,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_PapillaryVariant_LP_PA.JPG",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-002/he-med.webp",
+          "width": 1200,
+          "height": 899,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_Papillary_PA.JPG",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Dilated branching ducts containing slender, delicate fibrovascular cores with secondary cribriform arches and solid tufts spanning multiple spaces.",
+        "cytology": "Monotonous clonal epithelial population with uniform hyperchromatic nuclei, crisp borders, and loss of the basal myoepithelial layer along the internal fronds.",
+        "ihcPrompt": "p63/SMMHC is absent along the internal papillary fibrovascular fronds (and CK5/6 is lost in the clonal epithelium), while myoepithelial cells remain present at the outer duct basement membrane."
+      },
+      "diagnosis": "Papillary ductal carcinoma in situ (papillary DCIS)",
+      "differentials": [
+        {
+          "entity": "Intraductal papilloma",
+          "distinguishingFeatures": "Retains a continuous p63/SMMHC-positive myoepithelial layer along the internal fibrovascular cores and exhibits mosaic CK5/6."
+        },
+        {
+          "entity": "Encapsulated papillary carcinoma",
+          "distinguishingFeatures": "Forms a solitary rounded fibrous-walled cystic nodule lacking myoepithelial cells at the periphery as well as on the fronds."
+        }
+      ],
+      "criteria": [
+        "Delicate fibrovascular cores within multiple dilated duct spaces",
+        "Monomorphic neoplastic epithelium (often cribriform/solid) lacking internal frond myoepithelium",
+        "Preserved outer myoepithelial cell rim along the peripheral duct wall"
+      ],
+      "signOutPearl": "Fronds negative for p63 + outer duct wall positive for p63 = papillary DCIS (versus both positive in benign papilloma, and both negative in encapsulated papillary carcinoma).",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_Papillary_PA.JPG"
+        }
+      ]
+    },
+    {
+      "id": "papillary-003",
+      "category": "papillary",
+      "difficulty": "consult",
+      "order": 3,
+      "clinicalStem": "71-year-old postmenopausal woman with a well-circumscribed 2.8 cm complex cystic retroareolar breast mass; surgical excision performed.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-003/he-low.webp",
+          "width": 1200,
+          "height": 799,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Encapsulated_Papillary_Carcinoma_of_the_Breast,_H%26E_(15332146394).jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-003/he-med.webp",
+          "width": 1200,
+          "height": 799,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Encapsulated_Papillary_Carcinoma_of_the_Breast,_H%26E_(15768399459).jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/papillary/papillary-003/he-high.webp",
+          "width": 1200,
+          "height": 799,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Encapsulated_Papillary_Carcinoma_of_the_Breast,_H%26E_(15768688957).jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Solitary rounded intracystic papillary proliferation enclosed within a thick fibrotic capsule, containing delicate arborizing fibrovascular cores and cribriform/solid epithelial bridging.",
+        "cytology": "Low-to-intermediate grade monotonous epithelial cells with absent myoepithelial cells both along the fibrovascular stalks and along the fibrous capsule.",
+        "ihcPrompt": "Verify p63/SMMHC negativity around the outer fibrous capsule and inspect carefully outside the capsule for jagged invasive carcinoma nests (stain p63/SMMHC on adjacent stroma)."
+      },
+      "diagnosis": "Encapsulated papillary carcinoma",
+      "differentials": [
+        {
+          "entity": "Papillary DCIS",
+          "distinguishingFeatures": "Retains a continuous myoepithelial cell rim around the outer duct perimeter."
+        },
+        {
+          "entity": "Intraductal papilloma",
+          "distinguishingFeatures": "Retains myoepithelial cells both along the fronds and around the outer duct wall."
+        },
+        {
+          "entity": "Encapsulated papillary carcinoma with frank invasion",
+          "distinguishingFeatures": "Irregular carcinoma nests infiltrating outside the thick fibrous capsule into surrounding adipose or desmoplastic stroma."
+        }
+      ],
+      "criteria": [
+        "Well-circumscribed cystic papillary mass enclosed by a thick fibrous capsule",
+        "Complete absence of myoepithelial cells both inside fronds and around the fibrous capsule",
+        "Pure form staged and managed analogously to pTis (in situ) unless frank invasion extends beyond the capsule"
+      ],
+      "signOutPearl": "Never mistake displaced benign epithelium in a prior biopsy needle tract for extramural invasion! Pure encapsulated papillary carcinoma is staged as pTis even though outer p63/SMMHC is negative.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Ed Uthman, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Encapsulated_Papillary_Carcinoma_of_the_Breast,_H%26E_(15332146394).jpg"
+        }
+      ]
+    },
+    {
+      "id": "papillary-004",
+      "category": "papillary",
+      "difficulty": "consult",
+      "order": 4,
+      "clinicalStem": "68-year-old woman presenting with a circumscribed 2.0 cm central breast nodule; excision submitted for evaluation.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-004/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_Carcinoma_Papillary_Intracystic_SolidVariant_LP_CTR.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-004/he-med.webp",
+          "width": 1200,
+          "height": 862,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_solid_papillary_carcinoma.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/papillary/papillary-004/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_Carcinoma_Papillary_Intracystic_SolidVariant_HP_CTR.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Multinodular, well-circumscribed solid cellular islands traversed by delicate thin-walled arborizing fibrovascular cores without prominent open papillary spaces.",
+        "cytology": "Cohesive monotonous round-to-spindled cells with granular eosinophilic cytoplasm, eccentric plasmacytoid nuclei, focal nuclear palisading around vessels, and mucin production.",
+        "ihcPrompt": "Order neuroendocrine markers (synaptophysin, chromogranin) and ER (strongly positive), plus p63/SMMHC to assess for retained peripheral rimming vs invasive solid papillary growth."
+      },
+      "diagnosis": "Solid papillary carcinoma",
+      "differentials": [
+        {
+          "entity": "Classic lobular carcinoma in situ (LCIS)",
+          "distinguishingFeatures": "Lacks delicate fibrovascular stromal cores, is E-cadherin-negative, and lacks neuroendocrine differentiation."
+        },
+        {
+          "entity": "Florid usual ductal hyperplasia",
+          "distinguishingFeatures": "Shows streaming syncytial cells with slit-like peripheral spaces, mosaic CK5/6, and patchy ER."
+        }
+      ],
+      "criteria": [
+        "Well-circumscribed expansile solid nodules containing fine fibrovascular cores",
+        "Uniform ovoid/spindled or plasmacytoid cells with neuroendocrine features",
+        "Frequent synaptophysin and/or chromogranin positivity, strong ER+, and HER2-",
+        "Staged as in situ when smooth pushing contours are present (or invasive when geographic/jagged stroma infiltration occurs)"
+      ],
+      "signOutPearl": "Granular eosinophilic cytoplasm with subtle fibrovascular cores inside circumscribed cellular nodules should immediately prompt synaptophysin/chromogranin — solid papillary carcinoma frequently associates with mucinous carcinoma.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_solid_papillary_carcinoma.jpg"
+        }
+      ]
+    },
+    {
+      "id": "papillary-005",
+      "category": "papillary",
+      "difficulty": "consult",
+      "order": 5,
+      "clinicalStem": "65-year-old woman with a hard, irregular, palpable 2.4 cm retroareolar breast mass; surgical resection performed.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-005/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_PapillaryCarcinoma_Invasive_LP_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-005/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_PapillaryCarcinoma_Invasive_MP_SNP.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/papillary/papillary-005/he-high.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_PapillaryCarcinoma_Invasive_HP_SNP.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Frankly infiltrative, jagged, branching papillary structures (>90% papillary morphology) dissecting through desmoplastic stroma without an enclosing fibrous capsule.",
+        "cytology": "Neoplastic epithelial fronds lining fibrovascular cores with nuclear atypia, loss of myoepithelial cells, and stromal desmoplasia.",
+        "ihcPrompt": "Complete absence of p63/SMMHC around jagged invasive papillary islands; exclude metastatic papillary serous or thyroid carcinoma using GATA3, ER, PAX8, and TTF-1."
+      },
+      "diagnosis": "Invasive papillary carcinoma",
+      "differentials": [
+        {
+          "entity": "Encapsulated papillary carcinoma",
+          "distinguishingFeatures": "Enclosed by a smooth rounded thick fibrous capsule rather than infiltrative desmoplastic stromal invasion."
+        },
+        {
+          "entity": "Metastatic serous ovarian or papillary thyroid carcinoma",
+          "distinguishingFeatures": "PAX8+/WT1+ (ovarian) or TTF-1+/thyroglobulin+ (thyroid) and GATA3-/mammaglobin-; true primary invasive papillary breast carcinoma is rare (<1%)."
+        },
+        {
+          "entity": "Invasive micropapillary carcinoma",
+          "distinguishingFeatures": "Small morular cell clusters lacking fibrovascular cores floating within clear retraction artifacts (inside-out MUC1/EMA pattern)."
+        }
+      ],
+      "criteria": [
+        ">90% papillary architecture featuring true fibrovascular cores",
+        "Frankly infiltrative borders with stromal desmoplasia and absent capsule",
+        "Absence of myoepithelial layer on p63/SMMHC",
+        "Exclusion of extramammary primary papillary metastasis (PAX8-, TTF-1-, GATA3+)"
+      ],
+      "signOutPearl": "True invasive papillary breast carcinoma is a diagnosis of exclusion — always verify true fibrovascular cores (not micropapillary), check for frank desmoplastic invasion, and confirm breast lineage (GATA3/ER) to exclude metastasis.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_PapillaryCarcinoma_Invasive_MP_SNP.jpg"
+        }
+      ]
+    },
+    {
+      "id": "papillary-006",
+      "category": "papillary",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "58-year-old woman with a well-circumscribed 1.9 cm palpable mass on breast ultrasound; surgical excision submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/papillary/papillary-006/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adenomyoepithelioma_-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/papillary/papillary-006/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adenomyoepithelioma_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/papillary/papillary-006/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adenomyoepithelioma_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Lobulated or papillary biphasic proliferation composed of inner tubular/glandular spaces encircled by prominent, expanded collars and solid nests of myoepithelial cells.",
+        "cytology": "Dual population: cuboidal inner epithelial cells juxtaposed with polygonal-to-spindled outer myoepithelial cells exhibiting striking clear cytoplasm without high-grade pleomorphism or necrosis.",
+        "ihcPrompt": "Confirm biphasic staining: luminal cells express CK7/CK8/18, whereas expanded clear/spindled outer collars express p63, SMA, S100, and calponin."
+      },
+      "diagnosis": "Adenomyoepithelioma of the breast",
+      "differentials": [
+        {
+          "entity": "Intraductal papilloma",
+          "distinguishingFeatures": "Contains an inconspicuous single outer myoepithelial layer rather than prominent expanded clear-cell myoepithelial collars."
+        },
+        {
+          "entity": "Malignant adenomyoepithelioma / metaplastic carcinoma",
+          "distinguishingFeatures": "Displays infiltrative borders, marked nuclear atypia, >3 mitoses/10 HPF, necrosis, or overgrowth of one component."
+        }
+      ],
+      "criteria": [
+        "Circumscribed biphasic epithelial-myoepithelial proliferation",
+        "Prominent expanded sleeves of clear, polygonal, or spindled myoepithelial cells surrounding tubules",
+        "Dual immunophenotype (luminal CK7+ / myoepithelial p63+, SMA+, S100+)",
+        "Low mitotic activity and absence of necrosis or infiltrative margins in benign forms"
+      ],
+      "signOutPearl": "Clear cytoplasm cuffing benign glands should make you think of myoepithelial expansion — verify biphasic luminal (CK7) plus myoepithelial (p63/SMA) layers and examine the margins carefully for infiltrative malignancy.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Adenomyoepithelioma_-_high_mag.jpg"
+        }
+      ]
+    }
+  ]
+}
