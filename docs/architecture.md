@@ -58,7 +58,23 @@ The pure-core boundary is enforced at three independent layers:
 | `src/storage/packLoader.ts` | Stateful `createPackLoader(deps?)` controller and standalone helpers (`loadCategoryPack`, `cacheCategoryPackOffline`, `getCachedCategoryStatus`). Resolves `/packs/<category>.json` and relative slide URLs against Vite `BASE_URL` (or `baseUrl`), validates fail-closed via `validateCategoryPack` + category match, caches in memory and Cache API (`bpmate-packs-v1`), falls back to Cache API when `fetch` fails offline, cancels superseded `AbortController` fetches (resetting `snapshot.loading = false` on all abort paths), and enforces `createGenerationGuard()` (`gen++`) on **all** commit paths including in-memory cache-hit fast paths. Also prefetches pack JSON plus deduplicated `heSlides` and `ihcSlides` URLs into `bpmate-packs-v1` with `{ cachedCount, totalCount }` progress reporting, post-dispose/abort guards, and fail-closed `cache.put` error handling when `caches` is unavailable or full. |
 | `src/storage/index.ts` | Public barrel export for `src/storage/`. |
 
-## 5. Fellowship Categories & Data Contracts
+## 5. Thin UI Shell (`src/ui/` & `src/App.tsx`) — Phase 1C
+
+The UI layer implements a slide-first **Neutral Darkroom** interface (`#121316` canvas, `#1A1C20` cards, `#E5E7EB` primary text, `#2A2D34` subtle borders, `#9CA3AF` secondary text) clamped to `100dvh` with `@media (prefers-reduced-motion: reduce)` support and non-blocking HUD overlays (`pointer-events: none` container with `pointer-events: auto` only on interactive controls).
+
+| Module | Responsibility |
+| --- | --- |
+| `src/App.tsx` | Top-level application shell wiring `createProgressStore()` and `createPackLoader()`. Holds persisted difficulty filter, active category, and progress UI behind the `store.isHydrated()` anti-flash gate (rendering a neutral `#121316` darkroom skeleton until IndexedDB resolves), subscribes to live cross-tab sync, guards category switches with `createGenerationGuard()` (`gen++`), and cleanly resets case ladder and slide viewport on navigation/outcomes. |
+| `src/ui/HeaderBar.tsx` | Compact header displaying category & zero-padded counter (`Papillary · 04/28`), prev/next case buttons, difficulty filter pills (`Core Sign-Out` / `Consult & Rare` / `All`), Review Queue badge/button, and Category Map trigger. |
+| `src/ui/ClinicalStemBar.tsx` | Spoiler-free single-line clinical stem bar with difficulty tag and recorded case outcome badge. |
+| `src/ui/SlideViewer.tsx` | Centerpiece (~65% viewport height) multi-power pinch-to-zoom & pan slide viewer powered by `src/core/viewport.ts` (`transformOrigin: 0 0`). Applies imperative CSS `transform` updates only when `transformSignature(next)` changes (`lastSignatureRef`), preventing redundant DOM writes on clamped or unchanged state. Supports 1-finger pan (>1×), 2-finger pinch zoom, mouse wheel zoom, double-tap/double-click zoom toggle, 1× horizontal swipe and `ArrowLeft`/`ArrowRight` H&E power switching (`Low 2×–4×`, `Medium 10×`, `High 20×–40×`), seamless H&E ↔ IHC switching, spoiler-free attribution/license popover (`i`), Fullscreen API with CSS fixed-inset fallback, and graceful offline/image-error retry states. |
+| `src/ui/SignOutLadder.tsx` | Progressive 5-stage Sign-Out Ladder driven strictly by `src/core/ladder.ts`. Enforces the **hidden-IHC DOM invariant**: IHC stain names, stain slide URLs, and interpretations are completely omitted from the DOM before Step 3 (`isIhcVisible(ladder) === true`), and diagnosis/differentials/WHO criteria/sign-out pearls/citations (`rel="noopener noreferrer"`) appear strictly at Step 4 (`isDiagnosisVisible(ladder) === true`). |
+| `src/ui/OutcomeBar.tsx` | 1-tap bottom bar (`Review Again` \| `Needed IHC/Hints` \| `Nailed It`) recording `maxLadderStep` and `usedIhc` via `progressStore.recordOutcome(...)`, resetting ladder and viewport, and advancing via `getNextCaseIndex`. |
+| `src/ui/CategoryMapModal.tsx` | Modal drawer to browse all 6 categories, inspect completion/review summaries and offline cache status, toggle difficulty filter, trigger on-demand offline pack/slide caching (`cacheCategoryPackOffline`), jump to specific cases, and export/import JSON backups fail-closed. |
+| `src/ui/ReviewQueueModal.tsx` | Optional manual Review Queue drawer driven by `buildReviewQueue` (`review-again` prioritized before `needed-hints`), letting users jump directly to queued cases without interrupting normal forward progression. |
+| `src/ui/slideUtils.ts` | Pure UI formatting, H&E power ordering (`low` → `medium` → `high`), pinch geometry, CSS transform stringification, and external `http(s)` URL guards. |
+
+## 6. Fellowship Categories & Data Contracts
 
 Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
 1. `mimics` — Benign Mimics of Malignancy (`/packs/mimics.json`)
@@ -68,7 +84,7 @@ Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
 5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`)
 6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`)
 
-## 6. PWA & Offline Caching Strategy
+## 7. PWA & Offline Caching Strategy
 
 - **App Shell Precache**: Workbox precaches built HTML, JS, CSS, SVG, PNG, WebP, and font assets.
 - **Case Packs (`/packs/*.json`)**: `StaleWhileRevalidate` (`bpmate-packs-v1`, max 24 entries, 30-day TTL) for instant offline availability with background freshness updates.

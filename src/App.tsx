@@ -1,18 +1,647 @@
-import { CATEGORIES } from './core/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CATEGORIES,
+  advanceLadder,
+  buildReviewQueue,
+  createGenerationGuard,
+  createInitialProgressState,
+  filterCasesByDifficulty,
+  getNextCaseIndex,
+  isIhcVisible,
+  resetLadder,
+  unlockToStep,
+  type CaseOutcome,
+  type CategoryId,
+  type CategoryMeta,
+  type CategoryPack,
+  type DifficultyFilter,
+  type LadderState,
+  type LadderStep,
+  type PathologyCase,
+  type ProgressState,
+} from './core';
+import {
+  createPackLoader,
+  createProgressStore,
+  type ImportBackupMode,
+  type ImportBackupResult,
+  type PackLoader,
+  type PackLoaderSnapshot,
+  type ProgressStore,
+} from './storage';
+import {
+  CategoryMapModal,
+  ClinicalStemBar,
+  DIFFICULTY_OPTIONS,
+  HeaderBar,
+  OutcomeBar,
+  ReviewQueueModal,
+  SignOutLadder,
+  SlideViewer,
+  resolveCaseIdForSelection,
+  sortHeSlidesByPower,
+} from './ui';
 
-export function App() {
+export interface AppProps {
+  progressStore?: ProgressStore;
+  packLoader?: PackLoader;
+  baseUrl?: string;
+}
+
+interface ActiveServices {
+  store: ProgressStore;
+  loader: PackLoader;
+}
+
+interface CaseUiState {
+  caseId: string;
+  ladder: LadderState;
+  heIndex: number;
+  slideMode: 'he' | 'ihc';
+  ihcIndex: number;
+  ladderExpanded: boolean;
+}
+
+const CATEGORY_META_BY_ID = new Map<CategoryId, CategoryMeta>(
+  CATEGORIES.map((meta) => [meta.id, meta]),
+);
+
+function createDefaultCaseUiState(caseId = ''): CaseUiState {
+  return {
+    caseId,
+    ladder: resetLadder(),
+    heIndex: 0,
+    slideMode: 'he',
+    ihcIndex: 0,
+    ladderExpanded: false,
+  };
+}
+
+export function App({ progressStore, packLoader, baseUrl }: AppProps) {
+  const [services, setServices] = useState<ActiveServices | null>(() => {
+    if (progressStore && packLoader) {
+      return { store: progressStore, loader: packLoader };
+    }
+    return null;
+  });
+
+  const [storeView, setStoreView] = useState<{
+    hydrated: boolean;
+    state: ProgressState;
+  }>(() => ({
+    hydrated: progressStore ? progressStore.isHydrated() : false,
+    state: progressStore ? progressStore.getState() : createInitialProgressState(),
+  }));
+
+  const [packSnapshot, setPackSnapshot] = useState<PackLoaderSnapshot>(() =>
+    packLoader
+      ? packLoader.getSnapshot()
+      : {
+          activeCategory: null,
+          currentPack: null,
+          loading: false,
+          error: null,
+        },
+  );
+
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [caseResetNonce, setCaseResetNonce] = useState(0);
+  const [caseUiState, setCaseUiState] = useState<CaseUiState>(() =>
+    createDefaultCaseUiState(),
+  );
+  const [retryRequest, setRetryRequest] = useState<{
+    category: CategoryId;
+    nonce: number;
+  } | null>(null);
+
+  const [categoryMapOpen, setCategoryMapOpen] = useState(false);
+  const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
+
+  const packRequestGuardRef = useRef(createGenerationGuard());
+  const pendingCaseTargetRef = useRef<{
+    category: CategoryId;
+    caseId: string;
+  } | null>(null);
+  const activeCategoryRef = useRef<CategoryId>(storeView.state.settings.activeCategory);
+
+  useEffect(() => {
+    activeCategoryRef.current = storeView.state.settings.activeCategory;
+  }, [storeView.state.settings.activeCategory]);
+
+  // Mount services, hydrate IndexedDB store before revealing persisted UI, and subscribe to live updates
+  useEffect(() => {
+    let cancelled = false;
+    const ownsStore = !progressStore;
+    const ownsLoader = !packLoader;
+
+    const store = progressStore ?? createProgressStore();
+    const loader = packLoader ?? createPackLoader({ baseUrl });
+
+    const unsubscribeStore = store.subscribe((nextState, isHydrated) => {
+      if (cancelled) return;
+      setStoreView({ hydrated: isHydrated, state: nextState });
+    });
+
+    const unsubscribeLoader = loader.subscribe((nextSnapshot) => {
+      if (cancelled) return;
+      setPackSnapshot(nextSnapshot);
+    });
+
+    const syncServicesAndHydrate = async () => {
+      if (!store.isHydrated()) {
+        const hydratedState = await store.hydrate();
+        if (cancelled) return;
+        setServices({ store, loader });
+        setStoreView({ hydrated: store.isHydrated(), state: hydratedState });
+        setPackSnapshot(loader.getSnapshot());
+        return;
+      }
+      if (cancelled) return;
+      setServices({ store, loader });
+      setStoreView({ hydrated: true, state: store.getState() });
+      setPackSnapshot(loader.getSnapshot());
+    };
+
+    void syncServicesAndHydrate();
+
+    return () => {
+      cancelled = true;
+      unsubscribeStore();
+      unsubscribeLoader();
+      if (ownsStore) {
+        store.dispose();
+      }
+      if (ownsLoader) {
+        loader.dispose();
+      }
+    };
+  }, [progressStore, packLoader, baseUrl]);
+
+  const activeCategory = storeView.state.settings.activeCategory;
+  const difficultyFilter = storeView.state.settings.difficultyFilter;
+
+  // Load active category pack after hydration with gen++ race protection
+  useEffect(() => {
+    if (!storeView.hydrated || !services) {
+      return;
+    }
+
+    let cancelled = false;
+    const guard = packRequestGuardRef.current;
+    const gen = guard.next();
+    const forceRefresh =
+      retryRequest !== null &&
+      retryRequest.category === activeCategory &&
+      retryRequest.nonce > 0;
+
+    void services.loader
+      .loadCategoryPack(activeCategory, { forceRefresh })
+      .then((result) => {
+        if (cancelled || !guard.isCurrent(gen)) {
+          return;
+        }
+        if (result.ok && !result.stale && activeCategoryRef.current === result.pack.category) {
+          const pending = pendingCaseTargetRef.current;
+          if (pending && pending.category === result.pack.category) {
+            pendingCaseTargetRef.current = null;
+            setSelectedCaseId(pending.caseId);
+            setCaseUiState(createDefaultCaseUiState(pending.caseId));
+            setCaseResetNonce((n) => n + 1);
+          }
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      guard.invalidate();
+    };
+  }, [storeView.hydrated, services, activeCategory, retryRequest]);
+
+  const activeCategoryMeta =
+    CATEGORY_META_BY_ID.get(activeCategory) ?? CATEGORIES[0]!;
+
+  const currentPack: CategoryPack | null = useMemo(() => {
+    if (packSnapshot.currentPack?.category === activeCategory) {
+      return packSnapshot.currentPack;
+    }
+    return services?.loader.getCachedPack(activeCategory) ?? null;
+  }, [activeCategory, packSnapshot.currentPack, services]);
+
+  const filteredCases = useMemo(
+    () =>
+      currentPack
+        ? filterCasesByDifficulty(currentPack.cases, difficultyFilter)
+        : [],
+    [currentPack, difficultyFilter],
+  );
+
+  const resolvedCaseId = useMemo(
+    () => resolveCaseIdForSelection(filteredCases, selectedCaseId),
+    [filteredCases, selectedCaseId],
+  );
+
+  const activeCaseIndex = useMemo(
+    () =>
+      resolvedCaseId
+        ? filteredCases.findIndex((item) => item.id === resolvedCaseId)
+        : -1,
+    [filteredCases, resolvedCaseId],
+  );
+
+  const activeCase: PathologyCase | null =
+    activeCaseIndex >= 0 ? (filteredCases[activeCaseIndex] ?? null) : null;
+
+  const sortedHeSlides = useMemo(
+    () => (activeCase ? sortHeSlidesByPower(activeCase.heSlides) : []),
+    [activeCase],
+  );
+
+  const effectiveUi: CaseUiState = useMemo(() => {
+    if (!activeCase) {
+      return createDefaultCaseUiState();
+    }
+    if (caseUiState.caseId === activeCase.id) {
+      return caseUiState;
+    }
+    return createDefaultCaseUiState(activeCase.id);
+  }, [activeCase, caseUiState]);
+
+  const allKnownCases = useMemo(() => {
+    const byId = new Map<string, PathologyCase>();
+    if (currentPack) {
+      for (const item of currentPack.cases) {
+        byId.set(item.id, item);
+      }
+    }
+    if (services) {
+      for (const meta of CATEGORIES) {
+        const cached = services.loader.getCachedPack(meta.id);
+        if (cached) {
+          for (const item of cached.cases) {
+            if (!byId.has(item.id)) {
+              byId.set(item.id, item);
+            }
+          }
+        }
+      }
+    }
+    return [...byId.values()];
+  }, [currentPack, services]);
+
+  const reviewQueueCases = useMemo(
+    () => buildReviewQueue(allKnownCases, storeView.state.cases),
+    [allKnownCases, storeView.state.cases],
+  );
+
+  const handleSelectDifficulty = useCallback(
+    (nextFilter: DifficultyFilter) => {
+      if (!services) return;
+      void services.store.updateSettings({ difficultyFilter: nextFilter });
+    },
+    [services],
+  );
+
+  const handleSelectCategory = useCallback(
+    (nextCategory: CategoryId) => {
+      if (!services) return;
+      pendingCaseTargetRef.current = null;
+      if (nextCategory === activeCategory) {
+        setCategoryMapOpen(false);
+        return;
+      }
+      setSelectedCaseId(null);
+      setCaseUiState(createDefaultCaseUiState());
+      setCaseResetNonce((n) => n + 1);
+      setCategoryMapOpen(false);
+      void services.store.updateSettings({ activeCategory: nextCategory });
+    },
+    [activeCategory, services],
+  );
+
+  const handleJumpToCase = useCallback(
+    (targetCategory: CategoryId, targetCaseId: string) => {
+      if (!services) return;
+
+      const targetPack =
+        currentPack?.category === targetCategory
+          ? currentPack
+          : services.loader.getCachedPack(targetCategory);
+      const targetCase = targetPack?.cases.find((c) => c.id === targetCaseId);
+
+      // If the user explicitly jumps to a case excluded by the current difficulty filter,
+      // widen difficultyFilter to 'all' so the selected case actually opens.
+      const needsFilterWiden =
+        targetCase !== undefined &&
+        difficultyFilter !== 'all' &&
+        targetCase.difficulty !== difficultyFilter;
+
+      setCategoryMapOpen(false);
+      setReviewQueueOpen(false);
+
+      if (targetCategory === activeCategory && currentPack) {
+        pendingCaseTargetRef.current = null;
+        setSelectedCaseId(targetCaseId);
+        setCaseUiState(createDefaultCaseUiState(targetCaseId));
+        setCaseResetNonce((n) => n + 1);
+        if (needsFilterWiden) {
+          void services.store.updateSettings({ difficultyFilter: 'all' });
+        }
+        return;
+      }
+
+      pendingCaseTargetRef.current = {
+        category: targetCategory,
+        caseId: targetCaseId,
+      };
+      setSelectedCaseId(targetCaseId);
+      setCaseUiState(createDefaultCaseUiState(targetCaseId));
+      setCaseResetNonce((n) => n + 1);
+      void services.store.updateSettings({
+        activeCategory: targetCategory,
+        ...(needsFilterWiden ? { difficultyFilter: 'all' } : {}),
+      });
+    },
+    [activeCategory, currentPack, difficultyFilter, services],
+  );
+
+  const handleNavigateCase = useCallback(
+    (direction: 'next' | 'prev') => {
+      if (filteredCases.length <= 1) return;
+      const nextIdx = getNextCaseIndex(activeCaseIndex, filteredCases.length, direction);
+      const nextCase = filteredCases[nextIdx];
+      if (!nextCase) return;
+      setSelectedCaseId(nextCase.id);
+      setCaseUiState(createDefaultCaseUiState(nextCase.id));
+      setCaseResetNonce((n) => n + 1);
+    },
+    [activeCaseIndex, filteredCases],
+  );
+
+  const handleAdvanceStep = useCallback(() => {
+    if (!activeCase) return;
+    const nextLadder = advanceLadder(effectiveUi.ladder);
+    const unlockedIhcNow =
+      !isIhcVisible(effectiveUi.ladder) &&
+      isIhcVisible(nextLadder) &&
+      activeCase.ihcSlides.length > 0;
+    setCaseUiState({
+      ...effectiveUi,
+      caseId: activeCase.id,
+      ladder: nextLadder,
+      slideMode: unlockedIhcNow ? 'ihc' : effectiveUi.slideMode,
+      ihcIndex: unlockedIhcNow ? 0 : effectiveUi.ihcIndex,
+    });
+  }, [activeCase, effectiveUi]);
+
+  const handleUnlockStep = useCallback(
+    (targetStep: LadderStep) => {
+      if (!activeCase) return;
+      const nextLadder = unlockToStep(effectiveUi.ladder, targetStep);
+      const unlockedIhcNow =
+        !isIhcVisible(effectiveUi.ladder) &&
+        isIhcVisible(nextLadder) &&
+        activeCase.ihcSlides.length > 0;
+      setCaseUiState({
+        ...effectiveUi,
+        caseId: activeCase.id,
+        ladder: nextLadder,
+        slideMode: unlockedIhcNow ? 'ihc' : effectiveUi.slideMode,
+        ihcIndex: unlockedIhcNow ? 0 : effectiveUi.ihcIndex,
+      });
+    },
+    [activeCase, effectiveUi],
+  );
+
+  const handleSelectHeIndex = useCallback(
+    (index: number) => {
+      if (!activeCase) return;
+      setCaseUiState({
+        ...effectiveUi,
+        caseId: activeCase.id,
+        heIndex: index,
+        slideMode: 'he',
+      });
+    },
+    [activeCase, effectiveUi],
+  );
+
+  const handleSelectIhcStain = useCallback(
+    (index: number) => {
+      if (!activeCase || !isIhcVisible(effectiveUi.ladder)) return;
+      setCaseUiState({
+        ...effectiveUi,
+        caseId: activeCase.id,
+        ihcIndex: index,
+        slideMode: 'ihc',
+      });
+    },
+    [activeCase, effectiveUi],
+  );
+
+  const handleReturnToHe = useCallback(() => {
+    if (!activeCase) return;
+    setCaseUiState({
+      ...effectiveUi,
+      caseId: activeCase.id,
+      slideMode: 'he',
+    });
+  }, [activeCase, effectiveUi]);
+
+  const handleToggleLadderExpanded = useCallback(() => {
+    if (!activeCase) return;
+    setCaseUiState({
+      ...effectiveUi,
+      caseId: activeCase.id,
+      ladderExpanded: !effectiveUi.ladderExpanded,
+    });
+  }, [activeCase, effectiveUi]);
+
+  const handleSelectOutcome = useCallback(
+    (status: Exclude<CaseOutcome, 'unseen'>) => {
+      if (!services || !activeCase) return;
+
+      void services.store.recordOutcome({
+        caseId: activeCase.id,
+        status,
+        maxLadderStep: effectiveUi.ladder.maxStepReached,
+        usedIhc: isIhcVisible(effectiveUi.ladder),
+      });
+
+      const nextIndex = getNextCaseIndex(
+        activeCaseIndex,
+        filteredCases.length,
+        'next',
+      );
+      const nextCase = nextIndex >= 0 ? (filteredCases[nextIndex] ?? null) : null;
+      const nextCaseId = nextCase?.id ?? null;
+
+      setSelectedCaseId(nextCaseId);
+      setCaseUiState(
+        createDefaultCaseUiState(nextCaseId ?? ''),
+      );
+      setCaseResetNonce((n) => n + 1);
+    },
+    [activeCase, activeCaseIndex, effectiveUi.ladder, filteredCases, services],
+  );
+
+  const handleRetryPack = useCallback(() => {
+    setRetryRequest((prev) => ({
+      category: activeCategory,
+      nonce: (prev?.category === activeCategory ? prev.nonce : 0) + 1,
+    }));
+  }, [activeCategory]);
+
+  const handleExportBackup = useCallback((): string => {
+    if (!services) return '{}';
+    return services.store.exportBackupJson();
+  }, [services]);
+
+  const handleImportBackup = useCallback(
+    async (rawJson: string, mode: ImportBackupMode): Promise<ImportBackupResult> => {
+      if (!services) {
+        return { ok: false, errors: ['Storage is not ready yet.'] };
+      }
+      return services.store.importBackupJson(rawJson, { mode });
+    },
+    [services],
+  );
+
+  // Anti-flash startup gate: hold persisted UI behind store.isHydrated()
+  if (!storeView.hydrated || !services) {
+    return (
+      <main
+        data-testid="darkroom-startup-skeleton"
+        aria-busy="true"
+        aria-label="Loading BPMate workspace"
+        className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-[#121316] text-[#E5E7EB]"
+      >
+        <div className="h-12 shrink-0 border-b border-[#2A2D34] bg-[#1A1C20]" />
+        <div className="h-9 shrink-0 border-b border-[#2A2D34] bg-[#121316]" />
+        <div className="flex h-[65dvh] shrink-0 items-center justify-center border-b border-[#2A2D34] bg-[#121316]">
+          <div className="h-8 w-8 animate-pulse rounded-full border border-[#2A2D34] bg-[#1A1C20]" />
+        </div>
+        <div className="flex-1 bg-[#121316]" />
+        <div className="h-14 shrink-0 border-t border-[#2A2D34] bg-[#1A1C20]" />
+      </main>
+    );
+  }
+
+  const ihcVisible = activeCase !== null && isIhcVisible(effectiveUi.ladder);
+  const activeIhcSlide = ihcVisible
+    ? (activeCase.ihcSlides[effectiveUi.ihcIndex] ?? activeCase.ihcSlides[0] ?? null)
+    : null;
+
+  const isLoadingActiveCategory =
+    packSnapshot.loading && packSnapshot.activeCategory === activeCategory;
+  const activePackError =
+    !currentPack && packSnapshot.activeCategory === activeCategory
+      ? packSnapshot.error
+      : null;
+
+  const emptyReason: 'no-pack' | 'empty-filter' | null =
+    !currentPack || currentPack.cases.length === 0
+      ? isLoadingActiveCategory
+        ? null
+        : 'no-pack'
+      : filteredCases.length === 0
+        ? 'empty-filter'
+        : null;
+
+  const difficultyLabel =
+    DIFFICULTY_OPTIONS.find((d) => d.value === difficultyFilter)?.label ?? 'All';
+
+  const currentOutcome: CaseOutcome = activeCase
+    ? (storeView.state.cases[activeCase.id]?.status ?? 'unseen')
+    : 'unseen';
+
   return (
-    <main className="min-h-screen bg-[#121316] text-[#E5E7EB] flex items-center justify-center p-6">
-      <section className="w-full max-w-md rounded-xl border border-white/10 bg-[#1A1C20] p-6 space-y-3">
-        <p className="text-xs uppercase tracking-widest text-neutral-400">BPMate PWA Shell</p>
-        <h1 className="text-xl font-semibold tracking-tight">
-          Breast Pathology Sign-Out Trainer
-        </h1>
-        <p className="text-sm text-neutral-400">
-          Domain core initialized across {CATEGORIES.length} fellowship sign-out categories.
-        </p>
-      </section>
-    </main>
+    <div className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-[#121316] text-[#E5E7EB]">
+      <HeaderBar
+        categoryMeta={activeCategoryMeta}
+        activeCaseIndex={activeCaseIndex}
+        totalFilteredCases={filteredCases.length}
+        difficultyFilter={difficultyFilter}
+        reviewQueueCount={reviewQueueCases.length}
+        onSelectDifficulty={handleSelectDifficulty}
+        onPrevCase={() => handleNavigateCase('prev')}
+        onNextCase={() => handleNavigateCase('next')}
+        onOpenCategoryMap={() => setCategoryMapOpen(true)}
+        onOpenReviewQueue={() => setReviewQueueOpen(true)}
+      />
+
+      <ClinicalStemBar
+        clinicalStem={activeCase?.clinicalStem ?? null}
+        difficulty={activeCase?.difficulty ?? null}
+        caseStatus={currentOutcome}
+      />
+
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <SlideViewer
+          key={`${activeCase?.id ?? 'no-case'}:${caseResetNonce}`}
+          heSlides={sortedHeSlides}
+          activeHeIndex={effectiveUi.heIndex}
+          onSelectHeIndex={handleSelectHeIndex}
+          activeSlideMode={effectiveUi.slideMode}
+          activeIhcSlide={activeIhcSlide}
+          onReturnToHe={handleReturnToHe}
+          baseUrl={baseUrl}
+          loadingPack={isLoadingActiveCategory}
+          packError={activePackError}
+          emptyReason={emptyReason}
+          categoryLabel={activeCategoryMeta.label}
+          difficultyLabel={difficultyLabel}
+          onRetryPack={handleRetryPack}
+          onShowAllDifficulty={() => handleSelectDifficulty('all')}
+          onOpenCategoryMap={() => setCategoryMapOpen(true)}
+          ladderExpanded={effectiveUi.ladderExpanded}
+        />
+
+        <SignOutLadder
+          key={`ladder:${activeCase?.id ?? 'no-case'}:${caseResetNonce}`}
+          activeCase={activeCase}
+          ladder={effectiveUi.ladder}
+          activeSlideMode={effectiveUi.slideMode}
+          activeIhcIndex={effectiveUi.ihcIndex}
+          expanded={effectiveUi.ladderExpanded}
+          onToggleExpanded={handleToggleLadderExpanded}
+          onAdvanceStep={handleAdvanceStep}
+          onUnlockStep={handleUnlockStep}
+          onSelectIhcStain={handleSelectIhcStain}
+          onReturnToHe={handleReturnToHe}
+        />
+      </main>
+
+      <OutcomeBar
+        disabled={!activeCase}
+        currentOutcome={currentOutcome}
+        onSelectOutcome={handleSelectOutcome}
+      />
+
+      <CategoryMapModal
+        isOpen={categoryMapOpen}
+        activeCategory={activeCategory}
+        activeCaseId={activeCase?.id ?? null}
+        difficultyFilter={difficultyFilter}
+        progressState={storeView.state}
+        currentPack={currentPack}
+        packLoader={services.loader}
+        onClose={() => setCategoryMapOpen(false)}
+        onSelectDifficulty={handleSelectDifficulty}
+        onSelectCategory={handleSelectCategory}
+        onSelectCase={handleJumpToCase}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+      />
+
+      <ReviewQueueModal
+        isOpen={reviewQueueOpen}
+        queuedCases={reviewQueueCases}
+        progressState={storeView.state}
+        activeCategory={activeCategory}
+        onClose={() => setReviewQueueOpen(false)}
+        onSelectCase={handleJumpToCase}
+      />
+    </div>
   );
 }
 

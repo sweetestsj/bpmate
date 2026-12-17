@@ -2,13 +2,41 @@
 
 :root {
   color-scheme: dark;
-  background-color: #121316;
-  color: #e5e7eb;
+  --bg-canvas: #121316;
+  --bg-surface: #1a1c20;
+  --bg-elevated: #22252b;
+  --border-subtle: #2a2d34;
+  --text-primary: #e5e7eb;
+  --text-secondary: #9ca3af;
 }
 
 html,
 body,
 #root {
+  height: 100%;
   min-height: 100%;
+  margin: 0;
   background-color: #121316;
+  color: #e5e7eb;
+  font-family:
+    Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  overscroll-behavior: none;
+}
+
+/* Neutral darkroom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2d34 #121316;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
