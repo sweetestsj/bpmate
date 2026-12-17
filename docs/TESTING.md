@@ -8,8 +8,9 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
 | --- | --- |
 | `npm run typecheck` | Runs `tsc --noEmit` (full app + tests) and `tsc --noEmit -p tsconfig.core.json` (strict ES2022 pure-core isolation check). |
 | `npm run lint` | Runs ESLint across `src/` and `tests/`, enforcing TypeScript, React Hooks, and `src/core/` purity restrictions. |
-| `npm test` | Runs the complete Vitest suite (`tests/unit/` + `tests/runtime/` + upcoming `tests/integration/`). |
+| `npm test` | Runs the complete Vitest suite (`tests/unit/` + `tests/integration/` + `tests/runtime/`). |
 | `npm run test:unit` | Runs Tier 1 pure unit tests under `tests/unit/`. |
+| `npm run test:integration` | Runs Tier 2 integration and concurrency race tests under `tests/integration/`. |
 | `npm run test:runtime` | Runs Tier 3 real-runtime verification tests under `tests/runtime/`. |
 | `npm run build` | Builds the production Vite + React + Tailwind + Workbox PWA bundle into `dist/`. |
 
@@ -26,7 +27,8 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
   - `tests/unit/viewport.test.ts`: Verifies `MIN_SCALE = 1`, `MAX_SCALE = 6`, pan bounds clamping, focal-point preservation in `zoomAtPoint`, `doubleTapToggle`, idempotent `transformSignature` (including `-0` normalization), and fail-closed safety on zero/negative/NaN/Infinity viewport sizes and inputs.
 
 ### Tier 2 — Integration & Wiring Tests (`tests/integration/`)
-- Scheduled in Phase 1B & Phase 1C for IndexedDB (`fake-indexeddb`) persistence, anti-flash startup hydration gate, `BroadcastChannel` cross-tab sync, Cache API pack loader race probes, and React UI component wiring.
+- `tests/integration/progressStore.test.ts`: Exercises real IndexedDB semantics via `fake-indexeddb` across store restarts, anti-flash hydration ordering (`isHydrated()` gate + concurrent `hydrate()` calls), legacy v0 migration on hydrate, JSON export/import round-trips (`merge` & `replace`) plus fail-closed malformed/prototype-polluted backup rejection, live cross-tab LWW sync via in-process `BroadcastChannel` (verifying zero self-echo loops) and `window` `storage` event fallback, `gen++` stale async read/write race guards, and graceful in-memory fallback when `indexedDB` is unavailable or throws.
+- `tests/integration/packLoader.test.ts`: Exercises on-demand `/packs/<category>.json` fetching, `BASE_URL` asset path resolution, fail-closed rejection on HTTP 404 / malformed JSON / invalid licenses / category mismatches, adversarial `gen++` + `AbortController` concurrency race probes (slow vs fast requests, rogue late resolutions ignoring `AbortSignal`, and cache-hit fast paths interleaved with synchronous/in-flight requests), Cache API (`bpmate-packs-v1`) offline slide + JSON prefetching with `{ cachedCount, totalCount }` progress, offline fallback when `fetch` fails, and graceful degradation when `caches` is unavailable.
 
 ### Tier 3 — Real-Runtime Verification (`tests/runtime/`)
 - **Never mock away the core engine or build pipeline.**
@@ -34,6 +36,8 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
   - Verifies `src/core/index.ts` imports and executes cleanly in a bare runtime without `window`, `document`, `fetch`, `localStorage`, or `indexedDB`.
   - Scans all `src/core/*.ts` files to guarantee zero references to browser/storage/network/DOM APIs or non-deterministic globals.
   - Verifies `vite.config.ts` PWA manifest & runtime caching patterns (`/packs/*.json` `StaleWhileRevalidate`, `/slides/*` `CacheFirst`).
+- `tests/runtime/storage-fallback.test.ts`:
+  - Verifies `src/storage/` imports and executes cleanly in bare Node runtime without browser globals (`indexedDB`, `BroadcastChannel`, `caches`, `window`), executing real `ProgressStore` and `PackLoader` fallback paths against the unmocked core engine and confirming cache name alignment with `vite.config.ts`.
 
 ## 3. Continuous Integration (`.github/workflows/ci.yml`)
 

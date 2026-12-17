@@ -8,7 +8,7 @@ BPMate is an offline-capable, mobile-first Progressive Web App (PWA) designed as
 - **Bundler**: Vite 6 (`@vitejs/plugin-react`)
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with Neutral Darkroom palette (`#121316` canvas, `#1A1C20` cards, `#E5E7EB` foreground)
 - **Offline PWA**: `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`, `display: 'standalone'`)
-- **Testing**: Vitest (`tests/unit/`, `tests/runtime/`, and upcoming `tests/integration/`)
+- **Testing**: Vitest (`tests/unit/`, `tests/integration/` with `fake-indexeddb`, and `tests/runtime/`)
 
 ## 2. Pure Core, Thin Shell Layering
 
@@ -48,7 +48,17 @@ The pure-core boundary is enforced at three independent layers:
 | `src/core/viewport.ts` | Pure pinch-to-zoom and pan clamping (`MIN_SCALE = 1`, `MAX_SCALE = 6`), focal-point `zoomAtPoint`, `panBy`, `doubleTapToggle`, and idempotent `transformSignature`. Handles `NaN`, `Infinity`, `-0`, and zero-size viewports fail-closed. |
 | `src/core/index.ts` | Public barrel export for `src/core/`. |
 
-## 4. Fellowship Categories & Data Contracts
+## 4. Thin Storage & Cache Shell (`src/storage/`)
+
+`src/storage/` bridges the pure ES2022 domain core with browser persistence, cross-tab messaging, network fetches, and Cache API offline storage while preserving instant deterministic baselines and `gen++` race safety.
+
+| Module | Responsibility |
+| --- | --- |
+| `src/storage/progressStore.ts` | IndexedDB store (`bpmate-db`, object store `progress`, record key `v1`) with graceful in-memory fallback when `indexedDB` is unavailable or throws. Exposes an anti-flash hydration gate (`hydrate()`, `isHydrated()`), legacy v0 migration (`migrateProgressState`), monotonic `createGenerationGuard()` (`gen++`) guards across hydration/writes/imports/merges, live cross-tab sync over `BroadcastChannel('bpmate-progress-sync')` with `window` `storage` event fallback and `instanceId` self-echo suppression (using `mergeProgressStates` LWW), fail-closed JSON backup export/import (`exportBackupJson`, `importBackupJson` supporting `'merge' | 'replace'`), deterministic `flush()`, and `dispose()`. |
+| `src/storage/packLoader.ts` | Stateful `createPackLoader(deps?)` controller and standalone helpers (`loadCategoryPack`, `cacheCategoryPackOffline`, `getCachedCategoryStatus`). Resolves `/packs/<category>.json` and relative slide URLs against Vite `BASE_URL` (or `baseUrl`), validates fail-closed via `validateCategoryPack` + category match, caches in memory and Cache API (`bpmate-packs-v1`), falls back to Cache API when `fetch` fails offline, cancels superseded `AbortController` fetches, and enforces `createGenerationGuard()` (`gen++`) on **all** commit paths including in-memory cache-hit fast paths. Also prefetches pack JSON plus deduplicated `heSlides` and `ihcSlides` URLs into `bpmate-packs-v1` with `{ cachedCount, totalCount }` progress reporting and graceful degradation when `caches` is unavailable. |
+| `src/storage/index.ts` | Public barrel export for `src/storage/`. |
+
+## 5. Fellowship Categories & Data Contracts
 
 Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
 1. `mimics` — Benign Mimics of Malignancy (`/packs/mimics.json`)
@@ -58,7 +68,7 @@ Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
 5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`)
 6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`)
 
-## 5. PWA & Offline Caching Strategy
+## 6. PWA & Offline Caching Strategy
 
 - **App Shell Precache**: Workbox precaches built HTML, JS, CSS, SVG, PNG, WebP, and font assets.
 - **Case Packs (`/packs/*.json`)**: `StaleWhileRevalidate` (`bpmate-packs-v1`, max 24 entries, 30-day TTL) for instant offline availability with background freshness updates.
