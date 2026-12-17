@@ -344,6 +344,28 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
     }
   }
 
+  function finishAbortedOrSuperseded(
+    gen: number,
+    controller: AbortController,
+  ): LoadPackResult {
+    const isCurrent = guard.isCurrent(gen);
+    const aborted = controller.signal.aborted || disposed;
+    if (isCurrent && !disposed) {
+      notifyListeners({
+        activeCategory: snapshot.activeCategory,
+        currentPack: snapshot.currentPack,
+        loading: false,
+        error: null,
+      });
+    }
+    return {
+      ok: false,
+      stale: !isCurrent,
+      aborted,
+      errors: [aborted && isCurrent ? 'Pack load aborted' : 'Pack load superseded or aborted'],
+    };
+  }
+
   async function loadCategoryPack(
     category: CategoryId,
     options: LoadPackOptions = {},
@@ -390,20 +412,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
 
     try {
       if (controller.signal.aborted) {
-        if (guard.isCurrent(gen)) {
-          notifyListeners({
-            activeCategory: snapshot.activeCategory,
-            currentPack: snapshot.currentPack,
-            loading: false,
-            error: null,
-          });
-        }
-        return {
-          ok: false,
-          stale: !guard.isCurrent(gen),
-          aborted: true,
-          errors: ['Pack load aborted'],
-        };
+        return finishAbortedOrSuperseded(gen, controller);
       }
 
       notifyListeners({
@@ -418,12 +427,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
         // Yield a microtask so concurrent same-turn category switches cannot race past gen++.
         await Promise.resolve();
         if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-          return {
-            ok: false,
-            stale: !guard.isCurrent(gen),
-            aborted: controller.signal.aborted || disposed,
-            errors: ['Pack load superseded or aborted'],
-          };
+          return finishAbortedOrSuperseded(gen, controller);
         }
 
         notifyListeners({
@@ -449,12 +453,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
           const response = await fetchFn(packUrl, { signal: controller.signal });
 
           if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-            return {
-              ok: false,
-              stale: !guard.isCurrent(gen),
-              aborted: controller.signal.aborted || disposed,
-              errors: ['Pack load superseded or aborted'],
-            };
+            return finishAbortedOrSuperseded(gen, controller);
           }
 
           if (!response.ok) {
@@ -480,12 +479,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
             rawPayload = await readJsonResponse(response);
           } catch (parseErr) {
             if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-              return {
-                ok: false,
-                stale: !guard.isCurrent(gen),
-                aborted: controller.signal.aborted || disposed,
-                errors: ['Pack load superseded or aborted'],
-              };
+              return finishAbortedOrSuperseded(gen, controller);
             }
             const errorMessage = `Invalid JSON in category pack "${category}": ${formatErrorMessage(parseErr, 'Parse failure')}`;
             notifyListeners({
@@ -503,12 +497,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
           }
 
           if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-            return {
-              ok: false,
-              stale: !guard.isCurrent(gen),
-              aborted: controller.signal.aborted || disposed,
-              errors: ['Pack load superseded or aborted'],
-            };
+            return finishAbortedOrSuperseded(gen, controller);
           }
 
           const validated = validateCategoryPack(rawPayload);
@@ -546,12 +535,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
           await writePackToCache(packUrl, validated.value);
 
           if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-            return {
-              ok: false,
-              stale: !guard.isCurrent(gen),
-              aborted: controller.signal.aborted || disposed,
-              errors: ['Pack load superseded or aborted'],
-            };
+            return finishAbortedOrSuperseded(gen, controller);
           }
 
           memoryCache.set(category, validated.value);
@@ -575,20 +559,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
             isAbortError(fetchErr) ||
             !guard.isCurrent(gen)
           ) {
-            if (guard.isCurrent(gen) && !disposed) {
-              notifyListeners({
-                activeCategory: category,
-                currentPack: snapshot.currentPack,
-                loading: false,
-                error: null,
-              });
-            }
-            return {
-              ok: false,
-              stale: !guard.isCurrent(gen),
-              aborted: true,
-              errors: ['Pack load aborted'],
-            };
+            return finishAbortedOrSuperseded(gen, controller);
           }
           networkFailureMessage = formatErrorMessage(
             fetchErr,
@@ -601,12 +572,7 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
       const cachedPack = await readPackFromCache(packUrl, category);
 
       if (disposed || controller.signal.aborted || !guard.isCurrent(gen)) {
-        return {
-          ok: false,
-          stale: !guard.isCurrent(gen),
-          aborted: controller.signal.aborted || disposed,
-          errors: ['Pack load superseded or aborted'],
-        };
+        return finishAbortedOrSuperseded(gen, controller);
       }
 
       if (cachedPack) {
@@ -678,6 +644,17 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
     }
 
     const cache = await openPackCache();
+    if (disposed) {
+      return {
+        ok: false,
+        category,
+        cacheAvailable: Boolean(cache),
+        cachedCount: 0,
+        totalCount: 0,
+        failedUrls: [],
+        errors: ['PackLoader has been disposed'],
+      };
+    }
     if (!cache) {
       return {
         ok: false,
@@ -709,17 +686,19 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
     const failedUrls: string[] = [];
     const errors: string[] = [];
 
+    const abortedOfflineResult = (): OfflineCacheResult => ({
+      ok: false,
+      category,
+      cacheAvailable: true,
+      cachedCount: 0,
+      totalCount: 0,
+      failedUrls: [],
+      errors: ['Offline caching aborted'],
+    });
+
     try {
       if (controller.signal.aborted || disposed) {
-        return {
-          ok: false,
-          category,
-          cacheAvailable: true,
-          cachedCount: 0,
-          totalCount: 0,
-          failedUrls: [],
-          errors: ['Offline caching aborted'],
-        };
+        return abortedOfflineResult();
       }
 
       let pack: CategoryPack | null = null;
@@ -727,6 +706,10 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
       if (fetchFn) {
         try {
           const response = await fetchFn(packUrl, { signal: controller.signal });
+          if (disposed || controller.signal.aborted) {
+            return abortedOfflineResult();
+          }
+
           if (!response.ok) {
             return {
               ok: false,
@@ -743,6 +726,9 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
           try {
             rawJson = await readJsonResponse(response);
           } catch (parseErr) {
+            if (disposed || controller.signal.aborted) {
+              return abortedOfflineResult();
+            }
             return {
               ok: false,
               category,
@@ -754,6 +740,10 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
                 `Invalid JSON in category pack "${category}": ${formatErrorMessage(parseErr, 'Parse failure')}`,
               ],
             };
+          }
+
+          if (disposed || controller.signal.aborted) {
+            return abortedOfflineResult();
           }
 
           const validated = validateCategoryPack(rawJson);
@@ -784,17 +774,12 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
           pack = validated.value;
         } catch (err) {
           if (disposed || controller.signal.aborted || isAbortError(err)) {
-            return {
-              ok: false,
-              category,
-              cacheAvailable: true,
-              cachedCount: 0,
-              totalCount: 0,
-              failedUrls: [],
-              errors: ['Offline caching aborted'],
-            };
+            return abortedOfflineResult();
           }
           pack = await readPackFromCache(packUrl, category);
+          if (disposed || controller.signal.aborted) {
+            return abortedOfflineResult();
+          }
           if (!pack) {
             return {
               ok: false,
@@ -811,6 +796,9 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
         }
       } else {
         pack = await readPackFromCache(packUrl, category);
+        if (disposed || controller.signal.aborted) {
+          return abortedOfflineResult();
+        }
         if (!pack) {
           return {
             ok: false,
@@ -822,6 +810,10 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
             errors: ['Fetch API is unavailable and pack is not cached'],
           };
         }
+      }
+
+      if (disposed || controller.signal.aborted) {
+        return abortedOfflineResult();
       }
 
       const jsonCacheResponse = createJsonCacheResponse(pack);
@@ -837,7 +829,26 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
         };
       }
 
-      await cache.put(packUrl, jsonCacheResponse);
+      try {
+        await cache.put(packUrl, jsonCacheResponse);
+      } catch (cachePutErr) {
+        return {
+          ok: false,
+          category,
+          cacheAvailable: true,
+          cachedCount: 0,
+          totalCount: 0,
+          failedUrls: [packUrl],
+          errors: [
+            formatErrorMessage(cachePutErr, `Failed to store pack "${category}" in Cache API`),
+          ],
+        };
+      }
+
+      if (disposed || controller.signal.aborted) {
+        return abortedOfflineResult();
+      }
+
       memoryCache.set(category, pack);
 
       const slideUrls = collectUniqueSlideUrls(pack, baseUrl);
@@ -858,26 +869,24 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
         }
 
         if (fetchFn) {
+          let slideResponse: FetchResponseLike | null = null;
           try {
-            const slideResponse = await fetchFn(slideUrl, { signal: controller.signal });
-            if (slideResponse.ok && slideResponse instanceof Response) {
-              await cache.put(slideUrl, slideResponse.clone());
-              cachedCount += 1;
-            } else if (slideResponse.ok && typeof Response === 'function') {
-              const body =
-                typeof slideResponse.text === 'function' ? await slideResponse.text() : '';
-              await cache.put(slideUrl, new Response(body, { status: slideResponse.status }));
-              cachedCount += 1;
-            } else {
-              failedUrls.push(slideUrl);
-              errors.push(`HTTP ${slideResponse.status} caching slide "${slideUrl}"`);
-            }
+            slideResponse = await fetchFn(slideUrl, { signal: controller.signal });
           } catch (slideErr) {
             if (disposed || controller.signal.aborted || isAbortError(slideErr)) {
               errors.push('Offline caching aborted');
               break;
             }
-            const existing = await cache.match(slideUrl);
+            let existing: FetchResponseLike | undefined;
+            try {
+              existing = await cache.match(slideUrl);
+            } catch {
+              existing = undefined;
+            }
+            if (disposed || controller.signal.aborted) {
+              errors.push('Offline caching aborted');
+              break;
+            }
             if (existing) {
               cachedCount += 1;
             } else {
@@ -885,14 +894,61 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
               errors.push(formatErrorMessage(slideErr, `Failed to cache slide "${slideUrl}"`));
             }
           }
+
+          if (slideResponse !== null) {
+            if (disposed || controller.signal.aborted) {
+              errors.push('Offline caching aborted');
+              break;
+            }
+            if (slideResponse.ok && slideResponse instanceof Response) {
+              try {
+                await cache.put(slideUrl, slideResponse.clone());
+                cachedCount += 1;
+              } catch (putErr) {
+                failedUrls.push(slideUrl);
+                errors.push(formatErrorMessage(putErr, `Failed to store slide "${slideUrl}"`));
+              }
+            } else if (slideResponse.ok && typeof Response === 'function') {
+              try {
+                const body =
+                  typeof slideResponse.text === 'function' ? await slideResponse.text() : '';
+                if (disposed || controller.signal.aborted) {
+                  errors.push('Offline caching aborted');
+                  break;
+                }
+                await cache.put(slideUrl, new Response(body, { status: slideResponse.status }));
+                cachedCount += 1;
+              } catch (putErr) {
+                failedUrls.push(slideUrl);
+                errors.push(formatErrorMessage(putErr, `Failed to store slide "${slideUrl}"`));
+              }
+            } else {
+              failedUrls.push(slideUrl);
+              errors.push(`HTTP ${slideResponse.status} caching slide "${slideUrl}"`);
+            }
+          }
         } else {
-          const existing = await cache.match(slideUrl);
+          let existing: FetchResponseLike | undefined;
+          try {
+            existing = await cache.match(slideUrl);
+          } catch {
+            existing = undefined;
+          }
+          if (disposed || controller.signal.aborted) {
+            errors.push('Offline caching aborted');
+            break;
+          }
           if (existing) {
             cachedCount += 1;
           } else {
             failedUrls.push(slideUrl);
             errors.push(`Fetch API unavailable for slide "${slideUrl}"`);
           }
+        }
+
+        if (disposed || controller.signal.aborted) {
+          errors.push('Offline caching aborted');
+          break;
         }
 
         onProgress?.({
@@ -998,6 +1054,10 @@ export function createPackLoader(deps: PackLoaderDeps = {}): PackLoader {
     offlineControllers.clear();
     memoryCache.clear();
     listeners.clear();
+    snapshot = {
+      ...snapshot,
+      loading: false,
+    };
   }
 
   return {

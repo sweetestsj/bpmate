@@ -600,4 +600,150 @@ describe('Tier 2 integration: PackLoader (on-demand fetch, BASE_URL, gen++ races
     expect(status.cached).toBe(true);
     resetDefaultPackLoader();
   });
+
+  it('QA regression #4: resets snapshot.loading to false on all abort paths (memory hit, readJsonResponse, writePackToCache, offline fallback)', async () => {
+    const mimicsPack = makeSamplePack('mimics');
+    const { cacheStorage } = createInMemoryCacheStorage();
+
+    // 4a. Abort during memory-cache hit microtask
+    const memLoader = createPackLoader({
+      fetch: async () => new Response(JSON.stringify(mimicsPack), { status: 200 }),
+      caches: cacheStorage,
+      baseUrl: '/',
+    });
+    await memLoader.loadCategoryPack('mimics');
+    const acMem = new AbortController();
+    const pMemAbort = memLoader.loadCategoryPack('mimics', { signal: acMem.signal });
+    acMem.abort();
+    const resMem = await pMemAbort;
+    expect(resMem).toMatchObject({ ok: false, aborted: true });
+    expect(memLoader.getSnapshot().loading).toBe(false);
+    memLoader.dispose();
+
+    // 4b. Abort during response.text() / readJsonResponse
+    const acText = new AbortController();
+    const textGate = createDeferred<string>();
+    const textLoader = createPackLoader({
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        text: async () => {
+          acText.abort();
+          return textGate.promise;
+        },
+      }),
+      caches: null,
+      baseUrl: '/',
+    });
+    const pTextAbort = textLoader.loadCategoryPack('mimics', { signal: acText.signal });
+    textGate.resolve(JSON.stringify(mimicsPack));
+    const resText = await pTextAbort;
+    expect(resText).toMatchObject({ ok: false, aborted: true });
+    expect(textLoader.getSnapshot().loading).toBe(false);
+    textLoader.dispose();
+
+    // 4c. Abort during writePackToCache (cache.put)
+    const acPut = new AbortController();
+    const putGate = createDeferred<void>();
+    const putLoader = createPackLoader({
+      fetch: async () => new Response(JSON.stringify(mimicsPack), { status: 200 }),
+      caches: {
+        open: async () => ({
+          match: async () => undefined,
+          put: async () => {
+            acPut.abort();
+            return putGate.promise;
+          },
+        }),
+      },
+      baseUrl: '/',
+    });
+    const pPutAbort = putLoader.loadCategoryPack('mimics', { signal: acPut.signal });
+    putGate.resolve();
+    const resPut = await pPutAbort;
+    expect(resPut).toMatchObject({ ok: false, aborted: true });
+    expect(putLoader.getSnapshot().loading).toBe(false);
+    putLoader.dispose();
+
+    // 4d. Abort during offline fallback readPackFromCache (cache.match)
+    const acCache = new AbortController();
+    const matchGate = createDeferred<FetchResponseLike | undefined>();
+    const cacheLoader = createPackLoader({
+      fetch: async () => {
+        throw new TypeError('Offline');
+      },
+      caches: {
+        open: async () => ({
+          match: async () => {
+            acCache.abort();
+            return matchGate.promise;
+          },
+          put: async () => {},
+        }),
+      },
+      baseUrl: '/',
+    });
+    const pCacheAbort = cacheLoader.loadCategoryPack('mimics', { signal: acCache.signal });
+    matchGate.resolve(new Response(JSON.stringify(mimicsPack), { status: 200 }));
+    const resCache = await pCacheAbort;
+    expect(resCache).toMatchObject({ ok: false, aborted: true });
+    expect(cacheLoader.getSnapshot().loading).toBe(false);
+    cacheLoader.dispose();
+  });
+
+  it('QA regression #5: cacheCategoryPackOffline avoids post-dispose side effects and handles cache.put QuotaExceededError fail-closed', async () => {
+    const mimicsPack = makeSamplePack('mimics');
+
+    // 5a. Post-dispose fetch resolution must not write Cache API, memoryCache, or invoke onProgress
+    const fetchGate = createDeferred<Response>();
+    let putCalls = 0;
+    const progressCalls: OfflineCacheProgress[] = [];
+
+    const disposeLoader = createPackLoader({
+      fetch: async () => fetchGate.promise,
+      caches: {
+        open: async () => ({
+          match: async () => undefined,
+          put: async () => {
+            putCalls += 1;
+          },
+        }),
+      },
+      baseUrl: '/',
+    });
+
+    const pOffline = disposeLoader.cacheCategoryPackOffline('mimics', (p) => {
+      progressCalls.push(p);
+    });
+    // Wait a microtask so openPackCache() completes and fetchFn is active
+    await Promise.resolve();
+    disposeLoader.dispose();
+    fetchGate.resolve(new Response(JSON.stringify(mimicsPack), { status: 200 }));
+
+    const disposedRes = await pOffline;
+    expect(disposedRes.ok).toBe(false);
+    expect(disposeLoader.getCachedPack('mimics')).toBeNull();
+    expect(putCalls).toBe(0);
+    expect(progressCalls).toHaveLength(0);
+
+    // 5b. cache.put rejecting with QuotaExceededError must fail closed without throwing
+    const quotaLoader = createPackLoader({
+      fetch: async () => new Response(JSON.stringify(mimicsPack), { status: 200 }),
+      caches: {
+        open: async () => ({
+          match: async () => undefined,
+          put: async () => {
+            throw new Error('QuotaExceededError');
+          },
+        }),
+      },
+      baseUrl: '/',
+    });
+
+    const quotaRes = await quotaLoader.cacheCategoryPackOffline('mimics');
+    expect(quotaRes.ok).toBe(false);
+    expect(quotaRes.failedUrls).toEqual(['/packs/mimics.json']);
+    expect(quotaRes.errors[0]).toContain('QuotaExceededError');
+    quotaLoader.dispose();
+  });
 });

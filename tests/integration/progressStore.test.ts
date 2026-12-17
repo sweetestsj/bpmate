@@ -762,4 +762,303 @@ describe('Tier 2 integration: ProgressStore (fake-indexeddb + anti-flash + sync 
     expect(idbAfterReplace.cases).toEqual({});
     storePreReplace.dispose();
   });
+
+  it('QA regression #1: preserves prior writes, replace imports, and unrelated IDB records when hydrate() overlaps mutations', async () => {
+    // 1a. Mutation queued before hydrate() (pre-hydration & post-hydration) must not be cancelled or dropped
+    const idb1 = new IDBFactory();
+    const store1 = createProgressStore({
+      indexedDB: idb1,
+      createBroadcastChannel: null,
+    });
+
+    const pMutPre = store1.recordOutcome({
+      caseId: 'c1',
+      status: 'nailed-it',
+      maxLadderStep: 1,
+      usedIhc: false,
+      updatedAt: 500,
+    });
+    const pHydPre = store1.hydrate();
+    await Promise.all([pMutPre, pHydPre]);
+
+    expect(store1.getState().cases['c1']?.status).toBe('nailed-it');
+    const persisted1 = (await readRawIdbRecord(idb1, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(persisted1.cases['c1']?.status).toBe('nailed-it');
+
+    // Also verify post-hydration overlap
+    const pMutPost = store1.recordOutcome({
+      caseId: 'c2',
+      status: 'needed-hints',
+      maxLadderStep: 3,
+      usedIhc: true,
+      updatedAt: 600,
+    });
+    const pHydPost = store1.hydrate();
+    await Promise.all([pMutPost, pHydPost]);
+    expect(store1.getState().cases['c2']?.status).toBe('needed-hints');
+    const persisted2 = (await readRawIdbRecord(idb1, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(persisted2.cases['c2']?.status).toBe('needed-hints');
+    store1.dispose();
+
+    // 1b. Pre-hydration 'replace' queued before hydrate() must not resurrect old IDB cases
+    const idb2 = new IDBFactory();
+    await seedRawIdbRecord(idb2, PROGRESS_RECORD_KEY, {
+      schemaVersion: 1,
+      cases: {
+        'deleted-case': {
+          caseId: 'deleted-case',
+          status: 'review-again',
+          maxLadderStep: 4,
+          usedIhc: true,
+          updatedAt: 400,
+        },
+      },
+      settings: {
+        difficultyFilter: 'consult',
+        activeCategory: 'papillary',
+      },
+    });
+    const store2 = createProgressStore({
+      indexedDB: idb2,
+      createBroadcastChannel: null,
+    });
+    const emptyBackup = JSON.stringify(createInitialProgressState());
+    const pReplace = store2.importBackupJson(emptyBackup, { mode: 'replace' });
+    const pHydAfterReplace = store2.hydrate();
+    await Promise.all([pReplace, pHydAfterReplace]);
+
+    expect(store2.getState().cases).toEqual({});
+    const persistedReplace = (await readRawIdbRecord(idb2, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(persistedReplace.cases).toEqual({});
+    store2.dispose();
+
+    // 1c. In-flight hydrate() + recordOutcome must merge & preserve unrelated prior IDB cases & saved settings
+    const idb3 = new IDBFactory();
+    await seedRawIdbRecord(idb3, PROGRESS_RECORD_KEY, {
+      schemaVersion: 1,
+      cases: {
+        'prior-case': {
+          caseId: 'prior-case',
+          status: 'review-again',
+          maxLadderStep: 2,
+          usedIhc: false,
+          updatedAt: 100,
+        },
+      },
+      settings: {
+        difficultyFilter: 'consult',
+        activeCategory: 'papillary',
+      },
+    });
+
+    const readGate = createDeferred<void>();
+    let delayedOnce = false;
+    const delayedIdb = new Proxy(idb3, {
+      get(target, prop, receiver) {
+        if (prop === 'open') {
+          return (name: string, version?: number) => {
+            const openReq = target.open(name, version);
+            return new Proxy(openReq, {
+              get(reqTarget, reqProp) {
+                if (reqProp === 'result') {
+                  const db = reqTarget.result;
+                  return new Proxy(db, {
+                    get(dbTarget, dbProp) {
+                      if (dbProp === 'transaction') {
+                        return (
+                          storeNames: string | string[],
+                          mode?: IDBTransactionMode,
+                        ) => {
+                          const tx = dbTarget.transaction(storeNames, mode);
+                          if (mode === 'readonly' && !delayedOnce) {
+                            delayedOnce = true;
+                            return new Proxy(tx, {
+                              get(txTarget, txProp) {
+                                if (txProp === 'objectStore') {
+                                  return (sName: string) => {
+                                    const storeObj = txTarget.objectStore(sName);
+                                    return new Proxy(storeObj, {
+                                      get(sTarget, sProp) {
+                                        if (sProp === 'get') {
+                                          return (key: IDBValidKey) => {
+                                            const getReq = sTarget.get(key);
+                                            const fakeReq: Record<string, unknown> = {
+                                              onsuccess: null,
+                                              onerror: null,
+                                              result: undefined,
+                                              error: null,
+                                            };
+                                            getReq.onsuccess = () => {
+                                              void readGate.promise.then(() => {
+                                                fakeReq.result = getReq.result;
+                                                const handler = fakeReq.onsuccess as
+                                                  | (() => void)
+                                                  | null;
+                                                handler?.();
+                                              });
+                                            };
+                                            return fakeReq;
+                                          };
+                                        }
+                                        const val = Reflect.get(sTarget, sProp);
+                                        return typeof val === 'function' ? val.bind(sTarget) : val;
+                                      },
+                                    });
+                                  };
+                                }
+                                const val = Reflect.get(txTarget, txProp);
+                                return typeof val === 'function' ? val.bind(txTarget) : val;
+                              },
+                            });
+                          }
+                          return tx;
+                        };
+                      }
+                      const val = Reflect.get(dbTarget, dbProp);
+                      return typeof val === 'function' ? val.bind(dbTarget) : val;
+                    },
+                  });
+                }
+                const val = Reflect.get(reqTarget, reqProp);
+                return typeof val === 'function' ? val.bind(reqTarget) : val;
+              },
+              set(reqTarget, reqProp, value) {
+                return Reflect.set(reqTarget, reqProp, value);
+              },
+            });
+          };
+        }
+        const val = Reflect.get(target, prop, receiver);
+        return typeof val === 'function' ? val.bind(target) : val;
+      },
+    });
+
+    const store3 = createProgressStore({
+      indexedDB: delayedIdb,
+      createBroadcastChannel: null,
+    });
+    const pHydInFlight = store3.hydrate();
+    await store3.recordOutcome({
+      caseId: 'brand-new-case',
+      status: 'nailed-it',
+      maxLadderStep: 1,
+      usedIhc: false,
+      updatedAt: 500,
+    });
+
+    readGate.resolve();
+    const mergedState = await pHydInFlight;
+    expect(mergedState.cases['prior-case']?.status).toBe('review-again');
+    expect(mergedState.cases['brand-new-case']?.status).toBe('nailed-it');
+    expect(mergedState.settings).toEqual({
+      difficultyFilter: 'consult',
+      activeCategory: 'papillary',
+    });
+
+    const persisted3 = (await readRawIdbRecord(idb3, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(Object.keys(persisted3.cases).sort()).toEqual(['brand-new-case', 'prior-case']);
+    expect(persisted3.settings.activeCategory).toBe('papillary');
+    store3.dispose();
+  });
+
+  it('QA regression #2: cross-tab replace mode prevents deleted-case resurrection on subsequent peer sync', async () => {
+    const hub = createInProcessBroadcastHub();
+    const idbA = new IDBFactory();
+    const idbB = new IDBFactory();
+
+    const tabA = createProgressStore({
+      indexedDB: idbA,
+      instanceId: 'tab-a',
+      createBroadcastChannel: (name) => hub.createChannel(name),
+    });
+    const tabB = createProgressStore({
+      indexedDB: idbB,
+      instanceId: 'tab-b',
+      createBroadcastChannel: (name) => hub.createChannel(name),
+    });
+
+    await Promise.all([tabA.hydrate(), tabB.hydrate()]);
+
+    await tabA.recordOutcome({
+      caseId: 'deleted-case',
+      status: 'review-again',
+      maxLadderStep: 2,
+      usedIhc: false,
+      updatedAt: 500,
+    });
+    expect(tabB.getState().cases['deleted-case']).toBeDefined();
+
+    // Tab A replaces state with empty backup -> Tab B must wipe 'deleted-case' immediately
+    const emptyBackup = JSON.stringify(createInitialProgressState());
+    const replaceRes = await tabA.importBackupJson(emptyBackup, { mode: 'replace' });
+    expect(replaceRes.ok).toBe(true);
+    expect(tabB.getState().cases['deleted-case']).toBeUndefined();
+
+    // Tab B records a new case -> neither Tab A nor Tab B resurrects 'deleted-case'
+    await tabB.recordOutcome({
+      caseId: 'other-case',
+      status: 'nailed-it',
+      maxLadderStep: 0,
+      usedIhc: false,
+      updatedAt: 600,
+    });
+
+    expect(Object.keys(tabA.getState().cases)).toEqual(['other-case']);
+    expect(Object.keys(tabB.getState().cases)).toEqual(['other-case']);
+
+    await Promise.all([tabA.flush(), tabB.flush()]);
+    const idbARecord = (await readRawIdbRecord(idbA, PROGRESS_RECORD_KEY)) as ProgressState;
+    const idbBRecord = (await readRawIdbRecord(idbB, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(Object.keys(idbARecord.cases)).toEqual(['other-case']);
+    expect(Object.keys(idbBRecord.cases)).toEqual(['other-case']);
+
+    tabA.dispose();
+    tabB.dispose();
+  });
+
+  it('QA regression #3: hostile BroadcastChannel payloads with throwing getters fail closed silently', async () => {
+    const deliveredListeners = new Set<(event: BroadcastMessageEventLike) => void>();
+    const rawChannel: BroadcastChannelLike = {
+      postMessage: () => {},
+      close: () => deliveredListeners.clear(),
+      addEventListener: (_type, listener) => deliveredListeners.add(listener),
+      removeEventListener: (_type, listener) => deliveredListeners.delete(listener),
+    };
+
+    const store = createProgressStore({
+      indexedDB: null,
+      createBroadcastChannel: () => rawChannel,
+    });
+    await store.hydrate();
+
+    let notifications = 0;
+    store.subscribe(() => {
+      notifications += 1;
+    });
+
+    const hostileData = {};
+    Object.defineProperty(hostileData, 'type', {
+      enumerable: true,
+      get() {
+        throw new Error('Hostile getter on type');
+      },
+    });
+
+    const hostileEvent = {} as BroadcastMessageEventLike;
+    Object.defineProperty(hostileEvent, 'data', {
+      enumerable: true,
+      get() {
+        throw new Error('Hostile getter on event.data');
+      },
+    });
+
+    for (const listener of deliveredListeners) {
+      expect(() => listener({ data: hostileData })).not.toThrow();
+      expect(() => listener(hostileEvent)).not.toThrow();
+    }
+
+    expect(notifications).toBe(0);
+    expect(store.getState()).toEqual(createInitialProgressState());
+    store.dispose();
+  });
 });

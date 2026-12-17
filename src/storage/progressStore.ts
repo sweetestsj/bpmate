@@ -1,6 +1,7 @@
 import {
   createGenerationGuard,
   createInitialProgressState,
+  isSafeNonCyclicPayload,
   mergeProgressStates,
   migrateProgressState,
   parseProgressBackup,
@@ -108,6 +109,8 @@ interface ProgressSyncEnvelope {
   instanceId: string;
   sentAt: number;
   seq: number;
+  mode: ImportBackupMode;
+  epoch: number;
   state: ProgressState;
 }
 
@@ -233,24 +236,59 @@ function cloneProgressState(state: ProgressState): ProgressState {
   };
 }
 
-function parseSyncEnvelope(raw: unknown): { instanceId: string; state: ProgressState } | null {
-  if (!isPlainRecord(raw)) {
+interface ParsedSyncEnvelope {
+  instanceId: string;
+  mode: ImportBackupMode;
+  epoch: number | undefined;
+  state: ProgressState;
+}
+
+function parseSyncEnvelope(raw: unknown): ParsedSyncEnvelope | null {
+  try {
+    if (!isSafeNonCyclicPayload(raw) || !isPlainRecord(raw)) {
+      return null;
+    }
+    if (raw.type !== 'progress-sync' || raw.schemaVersion !== 1) {
+      return null;
+    }
+    if (typeof raw.instanceId !== 'string' || raw.instanceId.trim().length === 0) {
+      return null;
+    }
+
+    let mode: ImportBackupMode = 'merge';
+    if (raw.mode !== undefined) {
+      if (raw.mode !== 'merge' && raw.mode !== 'replace') {
+        return null;
+      }
+      mode = raw.mode;
+    }
+
+    let epoch: number | undefined;
+    if (raw.epoch !== undefined) {
+      if (
+        typeof raw.epoch !== 'number' ||
+        !Number.isInteger(raw.epoch) ||
+        raw.epoch < 0
+      ) {
+        return null;
+      }
+      epoch = raw.epoch;
+    }
+
+    const validated = validateProgressBackup(raw.state);
+    if (!validated.ok) {
+      return null;
+    }
+
+    return {
+      instanceId: raw.instanceId,
+      mode,
+      epoch,
+      state: validated.value,
+    };
+  } catch {
     return null;
   }
-  if (raw.type !== 'progress-sync' || raw.schemaVersion !== 1) {
-    return null;
-  }
-  if (typeof raw.instanceId !== 'string' || raw.instanceId.trim().length === 0) {
-    return null;
-  }
-  const validated = validateProgressBackup(raw.state);
-  if (!validated.ok) {
-    return null;
-  }
-  return {
-    instanceId: raw.instanceId,
-    state: validated.value,
-  };
 }
 
 export function createProgressStore(options: ProgressStoreOptions = {}): ProgressStore {
@@ -273,8 +311,9 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
   const windowTarget =
     options.windowTarget === undefined ? getSafeGlobalWindow() : options.windowTarget;
 
-  const stateGuard = createGenerationGuard();
+  const writeGuard = createGenerationGuard();
   const hydrateGuard = createGenerationGuard();
+  const replaceGuard = createGenerationGuard();
 
   let state: ProgressState = createInitialProgressState(options.initialSettings);
   let hydrated = false;
@@ -284,7 +323,16 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
   let openDbPromise: Promise<IDBDatabase | null> | null = null;
   let latestHydratePromise: Promise<ProgressState> | null = null;
   let writeChain: Promise<void> = Promise.resolve();
+  let pendingWritesCount = 0;
+  let hasReadPersistedState = false;
+  let readClaimedByHydrate = false;
+  let syncEpoch = 0;
   let broadcastSeq = 0;
+
+  const settingsTouched = {
+    difficultyFilter: false,
+    activeCategory: false,
+  };
 
   const listeners = new Set<ProgressStoreListener>();
 
@@ -311,6 +359,22 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
         reportWarning(error);
       }
     }
+  }
+
+  function mergePersistedWithMemory(persisted: ProgressState, inMemory: ProgressState): ProgressState {
+    const mergedCases = mergeProgressStates(persisted, inMemory).cases;
+    return {
+      schemaVersion: 1,
+      cases: mergedCases,
+      settings: {
+        difficultyFilter: settingsTouched.difficultyFilter
+          ? inMemory.settings.difficultyFilter
+          : persisted.settings.difficultyFilter,
+        activeCategory: settingsTouched.activeCategory
+          ? inMemory.settings.activeCategory
+          : persisted.settings.activeCategory,
+      },
+    };
   }
 
   function closeDbHandle(): void {
@@ -515,12 +579,57 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
     }
   }
 
-  function scheduleDbWrite(targetState: ProgressState, gen: number): Promise<void> {
+  function scheduleDbWrite(
+    targetState: ProgressState,
+    gen: number,
+    isReplace = false,
+  ): Promise<void> {
+    pendingWritesCount += 1;
+
     const run = async () => {
-      if (disposed || !stateGuard.isCurrent(gen)) {
-        return;
+      try {
+        if (disposed || !writeGuard.isCurrent(gen)) {
+          return;
+        }
+
+        let stateToPersist = targetState;
+
+        // If a non-replace write runs before hydrate() has started reading IDB,
+        // merge pre-existing IDB cases & untouched settings first so nothing is lost.
+        if (
+          !isReplace &&
+          replaceGuard.current() === 0 &&
+          !hasReadPersistedState &&
+          !readClaimedByHydrate &&
+          idbFactory &&
+          storageMode === 'indexeddb'
+        ) {
+          const replaceGenSnapshot = replaceGuard.current();
+          const { found, value } = await readRawFromDb();
+          hasReadPersistedState = true;
+
+          if (disposed || !writeGuard.isCurrent(gen)) {
+            return;
+          }
+          if (found && replaceGuard.isCurrent(replaceGenSnapshot)) {
+            const migrated = migrateProgressState(value);
+            const merged = mergePersistedWithMemory(migrated, state);
+            if (!areProgressStatesEqual(state, merged)) {
+              state = merged;
+              notifyListeners();
+            }
+            stateToPersist = merged;
+          }
+        }
+
+        if (disposed || !writeGuard.isCurrent(gen)) {
+          return;
+        }
+
+        await putStateToDb(stateToPersist);
+      } finally {
+        pendingWritesCount = Math.max(0, pendingWritesCount - 1);
       }
-      await putStateToDb(targetState);
     };
 
     const nextWrite = writeChain.then(run, run);
@@ -528,7 +637,7 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
     return nextWrite;
   }
 
-  function broadcastState(nextState: ProgressState): void {
+  function broadcastState(nextState: ProgressState, mode: ImportBackupMode = 'merge'): void {
     if (disposed) {
       return;
     }
@@ -542,6 +651,8 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       instanceId,
       sentAt,
       seq: broadcastSeq,
+      mode,
+      epoch: syncEpoch,
       state: cloneProgressState(nextState),
     };
 
@@ -564,38 +675,78 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
   }
 
   function handleIncomingSyncPayload(rawPayload: unknown): void {
-    if (disposed) {
-      return;
-    }
-    const parsed = parseSyncEnvelope(rawPayload);
-    if (!parsed) {
-      return;
-    }
-    // Ignore self-echoes to prevent infinite feedback loops
-    if (parsed.instanceId === instanceId) {
-      return;
-    }
+    try {
+      if (disposed) {
+        return;
+      }
+      const parsed = parseSyncEnvelope(rawPayload);
+      if (!parsed) {
+        return;
+      }
+      // Ignore self-echoes to prevent infinite feedback loops
+      if (parsed.instanceId === instanceId) {
+        return;
+      }
 
-    const merged = mergeProgressStates(state, parsed.state);
-    if (areProgressStatesEqual(state, merged)) {
-      return;
-    }
+      if (parsed.mode === 'replace') {
+        if (parsed.epoch !== undefined && parsed.epoch < syncEpoch) {
+          return;
+        }
+        syncEpoch = Math.max(syncEpoch + 1, parsed.epoch ?? syncEpoch + 1);
+        replaceGuard.next();
+        hasReadPersistedState = true;
+        settingsTouched.difficultyFilter = true;
+        settingsTouched.activeCategory = true;
 
-    const gen = stateGuard.next();
-    state = merged;
-    notifyListeners();
-    void scheduleDbWrite(merged, gen);
+        const changed = !areProgressStatesEqual(state, parsed.state);
+        const wGen = writeGuard.next();
+        state = parsed.state;
+        if (changed) {
+          notifyListeners();
+        }
+        void scheduleDbWrite(parsed.state, wGen, true);
+        return;
+      }
+
+      // Ignore stale-epoch merge messages sent before a cross-tab replace
+      if (parsed.epoch !== undefined && parsed.epoch < syncEpoch) {
+        return;
+      }
+
+      const merged = mergeProgressStates(state, parsed.state);
+      if (areProgressStatesEqual(state, merged)) {
+        return;
+      }
+
+      if (merged.settings.difficultyFilter !== state.settings.difficultyFilter) {
+        settingsTouched.difficultyFilter = true;
+      }
+      if (merged.settings.activeCategory !== state.settings.activeCategory) {
+        settingsTouched.activeCategory = true;
+      }
+
+      const wGen = writeGuard.next();
+      state = merged;
+      notifyListeners();
+      void scheduleDbWrite(merged, wGen);
+    } catch {
+      // Fail-closed on hostile sync payloads
+    }
   }
 
   const handleBroadcastMessage = (event: BroadcastMessageEventLike): void => {
-    handleIncomingSyncPayload(event?.data);
+    try {
+      handleIncomingSyncPayload(event?.data);
+    } catch {
+      // Fail-closed on hostile BroadcastMessageEvent getters
+    }
   };
 
   const handleStorageEvent = (event: StorageEventLike): void => {
-    if (disposed || !event || event.key !== storageKey || typeof event.newValue !== 'string') {
-      return;
-    }
     try {
+      if (disposed || !event || event.key !== storageKey || typeof event.newValue !== 'string') {
+        return;
+      }
       const decoded: unknown = JSON.parse(event.newValue);
       handleIncomingSyncPayload(decoded);
     } catch {
@@ -639,11 +790,33 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       return state;
     }
 
-    const sGen = stateGuard.next();
     const hGen = hydrateGuard.next();
+    const shouldAwaitPriorWrites = pendingWritesCount > 0;
+    const priorWrites = writeChain;
+
+    if (!shouldAwaitPriorWrites) {
+      readClaimedByHydrate = true;
+    }
 
     const runHydrate = async (): Promise<ProgressState> => {
+      if (shouldAwaitPriorWrites) {
+        await priorWrites;
+        if (disposed) {
+          return state;
+        }
+        if (!hydrateGuard.isCurrent(hGen)) {
+          if (latestHydratePromise && latestHydratePromise !== currentPromise) {
+            return latestHydratePromise;
+          }
+          return state;
+        }
+        readClaimedByHydrate = true;
+      }
+
+      const replaceGenAtRead = replaceGuard.current();
+      const stateAtReadStart = state;
       const { found, value } = await readRawFromDb();
+      hasReadPersistedState = true;
 
       if (disposed) {
         return state;
@@ -661,24 +834,34 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       const wasHydrated = hydrated;
       let stateChanged = false;
 
-      if (stateGuard.isCurrent(sGen)) {
+      // Only merge/apply IDB state if no destructive 'replace' occurred during the async read.
+      if (replaceGuard.isCurrent(replaceGenAtRead)) {
         if (found) {
           const isAlreadyValidV1 = validateProgressBackup(value).ok;
           const migrated = migrateProgressState(value);
+          const hadInMemoryMutations = !areProgressStatesEqual(stateAtReadStart, state);
 
-          if (!areProgressStatesEqual(state, migrated)) {
-            state = migrated;
+          const nextState = hadInMemoryMutations
+            ? mergePersistedWithMemory(migrated, state)
+            : migrated;
+
+          if (!areProgressStatesEqual(state, nextState)) {
+            state = nextState;
             stateChanged = true;
           }
 
-          if (!isAlreadyValidV1) {
-            await scheduleDbWrite(migrated, sGen);
+          if (!isAlreadyValidV1 || hadInMemoryMutations) {
+            const wGen = writeGuard.next();
+            await scheduleDbWrite(nextState, wGen);
           }
         } else {
-          const fallbackInitial = createInitialProgressState(options.initialSettings);
-          if (!areProgressStatesEqual(state, fallbackInitial)) {
-            state = fallbackInitial;
-            stateChanged = true;
+          const hadInMemoryMutations = !areProgressStatesEqual(stateAtReadStart, state);
+          if (!hadInMemoryMutations) {
+            const fallbackInitial = createInitialProgressState(options.initialSettings);
+            if (!areProgressStatesEqual(state, fallbackInitial)) {
+              state = fallbackInitial;
+              stateChanged = true;
+            }
           }
         }
       }
@@ -717,10 +900,10 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       return state;
     }
 
-    const gen = stateGuard.next();
+    const gen = writeGuard.next();
     state = nextState;
     notifyListeners();
-    broadcastState(nextState);
+    broadcastState(nextState, 'merge');
     await scheduleDbWrite(nextState, gen);
 
     return state;
@@ -736,10 +919,17 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       return state;
     }
 
-    const gen = stateGuard.next();
+    if (nextState.settings.difficultyFilter !== state.settings.difficultyFilter) {
+      settingsTouched.difficultyFilter = true;
+    }
+    if (nextState.settings.activeCategory !== state.settings.activeCategory) {
+      settingsTouched.activeCategory = true;
+    }
+
+    const gen = writeGuard.next();
     state = nextState;
     notifyListeners();
-    broadcastState(nextState);
+    broadcastState(nextState, 'merge');
     await scheduleDbWrite(nextState, gen);
 
     return state;
@@ -768,16 +958,34 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
     const nextState =
       mode === 'replace' ? parsed.value : mergeProgressStates(state, parsed.value);
 
-    const shouldForcePersist = mode === 'replace' && !hydrated;
-    if (!shouldForcePersist && areProgressStatesEqual(state, nextState)) {
+    const stateChanged = !areProgressStatesEqual(state, nextState);
+    const shouldForceReplace = mode === 'replace' && (!hydrated || stateChanged || !hasReadPersistedState);
+    if (!shouldForceReplace && !stateChanged) {
       return { ok: true, state };
     }
 
-    const gen = stateGuard.next();
+    if (mode === 'replace') {
+      syncEpoch += 1;
+      replaceGuard.next();
+      hasReadPersistedState = true;
+      settingsTouched.difficultyFilter = true;
+      settingsTouched.activeCategory = true;
+    } else {
+      if (nextState.settings.difficultyFilter !== state.settings.difficultyFilter) {
+        settingsTouched.difficultyFilter = true;
+      }
+      if (nextState.settings.activeCategory !== state.settings.activeCategory) {
+        settingsTouched.activeCategory = true;
+      }
+    }
+
+    const gen = writeGuard.next();
     state = nextState;
-    notifyListeners();
-    broadcastState(nextState);
-    await scheduleDbWrite(nextState, gen);
+    if (stateChanged) {
+      notifyListeners();
+    }
+    broadcastState(nextState, mode);
+    await scheduleDbWrite(nextState, gen, mode === 'replace');
 
     return { ok: true, state };
   }
@@ -787,8 +995,9 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       return;
     }
     disposed = true;
-    stateGuard.invalidate();
+    writeGuard.invalidate();
     hydrateGuard.invalidate();
+    replaceGuard.invalidate();
     latestHydratePromise = null;
     listeners.clear();
 
