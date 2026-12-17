@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import tarfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -25,6 +26,7 @@ try:
         has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
+        sanitize_filename,
         sanitize_slug,
         strip_html_tags,
     )
@@ -34,6 +36,7 @@ except ImportError:  # pragma: no cover - direct CLI script execution
         has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
+        sanitize_filename,
         sanitize_slug,
         strip_html_tags,
     )
@@ -41,6 +44,8 @@ except ImportError:  # pragma: no cover - direct CLI script execution
 EUTILS_ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 EUTILS_EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 PMC_OA_FCGI_URL = "https://www.ncbi.nlm.nih.gov/pmc/utils/oa/oa.fcgi"
+PMC_CLOUD_METADATA_BASE_URL = "https://pmc-oa-opendata.s3.amazonaws.com/metadata"
+PMC_CLOUD_HTTPS_BASE_URL = "https://pmc-oa-opendata.s3.amazonaws.com"
 
 _XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 _ALI_LICENSE_REF = "{http://www.niso.org/schemas/ali/1.0/}license_ref"
@@ -190,6 +195,85 @@ def parse_oa_fcgi_response(xml_text: Any) -> dict[str, dict[str, Any]]:
     return packages
 
 
+def s3_url_to_https(s3_url: Any) -> str | None:
+    """Convert an s3://pmc-oa-opendata/... URI into a safe HTTPS URL, failing closed otherwise."""
+    if not isinstance(s3_url, str):
+        return None
+    trimmed = s3_url.strip()
+    prefix = "s3://pmc-oa-opendata/"
+    if not trimmed.startswith(prefix):
+        return None
+    path_part = trimmed[len(prefix) :].split("?", 1)[0].split("#", 1)[0]
+    if not path_part or "\\" in path_part or any(ch.isspace() for ch in path_part):
+        return None
+    segments = path_part.split("/")
+    if any(seg in ("", ".", "..") for seg in segments):
+        return None
+    return f"{PMC_CLOUD_HTTPS_BASE_URL}/{path_part}"
+
+
+def parse_pmc_cloud_metadata(payload_text: Any) -> dict[str, Any] | None:
+    """Parse PMC Cloud AWS S3 metadata JSON fail-closed on retracted/non-OA/NC/ND licenses."""
+    data: Any
+    if isinstance(payload_text, dict):
+        data = payload_text
+    elif isinstance(payload_text, str) and payload_text.strip():
+        try:
+            data = json.loads(payload_text)
+        except json.JSONDecodeError:
+            return None
+    else:
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    pmcid = normalize_pmcid(data.get("pmcid", ""))
+    if not pmcid:
+        return None
+
+    if data.get("is_pmc_openaccess") is not True:
+        return None
+
+    is_retracted = data.get("is_retracted") is True
+    raw_license = str(data.get("license_code", "") or "").strip()
+    norm_license = normalize_open_license(raw_license)
+    if norm_license is None:
+        return None
+
+    media_by_name: dict[str, str] = {}
+    if not is_retracted:
+        raw_media = data.get("media_urls")
+        if isinstance(raw_media, list):
+            for entry in raw_media:
+                https_url = s3_url_to_https(entry)
+                if not https_url:
+                    continue
+                base_name = Path(https_url).name
+                ext = Path(base_name).suffix.lower()
+                if ext not in ALLOWED_TAR_IMAGE_EXTS:
+                    continue
+                media_by_name[base_name] = https_url
+                media_by_name.setdefault(Path(base_name).stem, https_url)
+
+    return {
+        "pmcid": pmcid,
+        "citation": str(data.get("citation", "") or "").strip(),
+        "license": norm_license,
+        "retracted": is_retracted,
+        "tgz_url": "",
+        "pdf_url": s3_url_to_https(data.get("pdf_url")) or "",
+        "media_by_name": media_by_name,
+    }
+
+
+_THIRD_PARTY_CC_CLAUSE_RE = re.compile(
+    r"If material is not included in the article[’']s Creative Commons licen[cs]e[^.]*?"
+    r"obtain permission directly from the copyright holder\.",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
 def _extract_jats_open_license(article: ET.Element) -> str | None:
     """Extract and strictly verify an allowed open-access license from JATS XML."""
     license_elems = article.findall(".//front/article-meta/permissions/license")
@@ -213,7 +297,9 @@ def _extract_jats_open_license(article: ET.Element) -> str | None:
                     candidate_strings.append(txt)
         lic_p_text = _itertext_clean(lic)
         if lic_p_text:
-            candidate_strings.append(lic_p_text)
+            sanitized_lic_p = _THIRD_PARTY_CC_CLAUSE_RE.sub("", lic_p_text).strip()
+            if sanitized_lic_p:
+                candidate_strings.append(sanitized_lic_p)
 
     # First verify no license statement imposes NC/ND/All Rights Reserved.
     for text in candidate_strings:
@@ -324,6 +410,7 @@ def parse_pmc_jats_xml(
         attribution = ", ".join(p for p in [author_display, journal or pmcid, pub_year] if p)
         source_url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"
         oa_package_url = oa_meta.get("tgz_url", "") if oa_meta else ""
+        media_by_name = oa_meta.get("media_by_name", {}) if oa_meta else {}
 
         for fig in article.iter():
             if _local_tag(fig) != "fig":
@@ -354,6 +441,12 @@ def parse_pmc_jats_xml(
                     if (href.startswith("https://") or href.startswith("http://"))
                     else None
                 )
+                if image_url is None and isinstance(media_by_name, dict):
+                    href_name = Path(href).name
+                    href_stem = Path(href).stem
+                    resolved_media = media_by_name.get(href_name) or media_by_name.get(href_stem)
+                    if isinstance(resolved_media, str) and resolved_media.startswith("https://"):
+                        image_url = resolved_media
                 slug = sanitize_slug(
                     f"{pmcid}-{fig_id or fig_label or 'fig'}-{Path(href).stem}",
                     fallback=pmcid.lower(),
@@ -442,6 +535,39 @@ def _http_get_text(url: str, params: dict[str, str] | None = None, timeout: int 
         return resp.read().decode("utf-8", errors="replace")
 
 
+def _download_binary(
+    url: str,
+    dest: Path,
+    *,
+    timeout: int = 45,
+    max_bytes: int = 50 * 1024 * 1024,
+) -> int:
+    if not (url.startswith("https://") or url.startswith("http://")):
+        raise ValueError(f"Refusing non-http(s) download URL: {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"Downloaded file exceeds {max_bytes} byte limit")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return len(data)
+
+
+def _fetch_cloud_metadata(pmcid: str) -> tuple[bool, dict[str, Any] | None]:
+    """Fetch pmc-oa-opendata S3 metadata JSON. Returns (found_json, parsed_or_None)."""
+    for ver in (1, 2):
+        meta_url = f"{PMC_CLOUD_METADATA_BASE_URL}/{pmcid}.{ver}.json"
+        try:
+            text = _http_get_text(meta_url, timeout=20)
+            return True, parse_pmc_cloud_metadata(text)
+        except urllib.error.HTTPError as err:
+            if err.code in (403, 404):
+                continue
+            raise
+    return False, None
+
+
 def fetch_pmc_candidates(
     *,
     query: str | None = None,
@@ -478,11 +604,37 @@ def fetch_pmc_candidates(
         return {"source": "pmc", "query": query, "pmcids": [], "count": 0, "candidates": []}
 
     oa_packages: dict[str, dict[str, Any]] = {}
+    verified_ids: list[str] = []
     for pmcid in target_ids:
-        oa_xml = _http_get_text(PMC_OA_FCGI_URL, {"id": pmcid})
-        oa_packages.update(parse_oa_fcgi_response(oa_xml))
+        found_cloud, cloud_meta = _fetch_cloud_metadata(pmcid)
+        if found_cloud:
+            if cloud_meta is None or cloud_meta.get("retracted") is True:
+                # Explicitly rejected by PMC Cloud license/retraction check.
+                continue
+            oa_packages[pmcid] = cloud_meta
+            verified_ids.append(pmcid)
+            continue
 
-    numeric_ids = ",".join(pmcid.removeprefix("PMC") for pmcid in target_ids)
+        # Fallback to legacy oa.fcgi only if cloud metadata was not found; tolerate 404/410 retirement.
+        try:
+            oa_xml = _http_get_text(PMC_OA_FCGI_URL, {"id": pmcid})
+            parsed_legacy = parse_oa_fcgi_response(oa_xml)
+            oa_packages.update(parsed_legacy)
+        except urllib.error.HTTPError as err:
+            if err.code not in (404, 410):
+                raise
+        verified_ids.append(pmcid)
+
+    if not verified_ids:
+        return {
+            "source": "pmc",
+            "query": query,
+            "pmcids": target_ids,
+            "count": 0,
+            "candidates": [],
+        }
+
+    numeric_ids = ",".join(pmcid.removeprefix("PMC") for pmcid in verified_ids)
     efetch_params: dict[str, str] = {
         "db": "pmc",
         "id": numeric_ids,
@@ -501,34 +653,49 @@ def fetch_pmc_candidates(
             by_pmcid.setdefault(item["pmcid"], []).append(item)
 
         for pmcid, items in by_pmcid.items():
-            pkg_url = items[0].get("oa_package_url")
-            if not pkg_url:
-                continue
-            tar_dest = stage_root / f"{pmcid.lower()}.tar.gz"
-            max_tar_bytes = 100 * 1024 * 1024
-            req = urllib.request.Request(pkg_url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                tar_data = resp.read(max_tar_bytes + 1)
-            if len(tar_data) > max_tar_bytes:
-                raise ValueError(f"PMC OA package for {pmcid} exceeds {max_tar_bytes} byte limit")
-            tar_dest.write_bytes(tar_data)
-            wanted = {
-                Path(it["graphic_href"]).name
-                for it in items
-                if it.get("graphic_href")
-            } | {
-                Path(it["graphic_href"]).stem
-                for it in items
-                if it.get("graphic_href")
-            }
-            extracted = extract_safe_pmc_images_from_tar(
-                tar_dest, stage_root / pmcid.lower(), allowed_names=wanted
-            )
+            pkg_dir = (stage_root / pmcid.lower()).resolve()
+            pkg_dir.mkdir(parents=True, exist_ok=True)
+
+            # Prefer direct HTTPS media downloads from PMC Cloud when resolved.
             for it in items:
-                href = it.get("graphic_href") or ""
-                local = extracted.get(Path(href).name) or extracted.get(Path(href).stem)
-                if local:
-                    it["local_path"] = local
+                img_url = it.get("image_url")
+                if not isinstance(img_url, str) or not img_url.startswith("https://"):
+                    continue
+                ext = Path(img_url.split("?", 1)[0]).suffix.lower()
+                if ext not in ALLOWED_TAR_IMAGE_EXTS:
+                    ext = ".jpg"
+                fname = sanitize_filename(it["slug"], ext=ext, fallback="pmc-fig")
+                dest = (pkg_dir / fname).resolve()
+                if dest.parent != pkg_dir:
+                    continue
+                byte_len = _download_binary(img_url, dest)
+                it["local_path"] = str(dest)
+                it["downloaded_bytes"] = byte_len
+
+            pkg_url = items[0].get("oa_package_url")
+            if pkg_url and any("local_path" not in it for it in items):
+                tar_dest = stage_root / f"{pmcid.lower()}.tar.gz"
+                max_tar_bytes = 100 * 1024 * 1024
+                _download_binary(pkg_url, tar_dest, timeout=60, max_bytes=max_tar_bytes)
+                wanted = {
+                    Path(it["graphic_href"]).name
+                    for it in items
+                    if it.get("graphic_href")
+                } | {
+                    Path(it["graphic_href"]).stem
+                    for it in items
+                    if it.get("graphic_href")
+                }
+                extracted = extract_safe_pmc_images_from_tar(
+                    tar_dest, pkg_dir, allowed_names=wanted
+                )
+                for it in items:
+                    if "local_path" in it:
+                        continue
+                    href = it.get("graphic_href") or ""
+                    local = extracted.get(Path(href).name) or extracted.get(Path(href).stem)
+                    if local:
+                        it["local_path"] = local
 
     return {
         "source": "pmc",

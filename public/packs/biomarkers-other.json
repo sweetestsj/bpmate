@@ -1,0 +1,656 @@
+{
+  "schemaVersion": 1,
+  "category": "biomarkers-other",
+  "title": "Biomarkers, Nipple, Vascular & Post-Therapy",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "bio-001",
+      "category": "biomarkers-other",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "49-year-old woman with a 2.5 cm grade 3 invasive breast carcinoma; companion diagnostic biomarker and gene-amplification workup submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-001/he-med.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "Difu Wu, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:H%26E_10x_Invasive_ductal.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-001/he-high.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "Difu Wu, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Invasive_Ductal_Carcinoma_40x.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-001/ihc-her2-3plus.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Marvin 101, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her2neu_3%2Bstaining.jpg",
+          "stain": "HER2 (IHC 3+)",
+          "interpretation": "Circumferential, complete, intense ('chicken-wire') membranous reactivity in >10% of invasive tumor cells (ASCO/CAP score 3+ positive)."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-001/ihc-her2-ihc002.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "GenomeMe Lab Inc., Wikimedia Commons",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her_2_staining_on_patient_breast_cancer_tissue_identified_as_stage_3.jpg",
+          "stain": "HER2 (Clone IHC002)",
+          "interpretation": "Strong, complete basolateral/circumferential membranous HER2 staining restricted to infiltrating carcinoma nests."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-001/ihc-her2-fish-pos.webp",
+          "width": 1200,
+          "height": 648,
+          "attribution": "Manuel Medina Pérez, Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hibridaci%C3%B3n_in_situ_fluorescente_del_Gen_Her2_(FISH_del_Gen_Her2;_06)_(amplificado)_(mama).jpg",
+          "stain": "HER2 FISH (Amplified)",
+          "interpretation": "Dual-probe FISH showing abundant clustered red ERBB2 signals far exceeding green CEP17 centromeric signals (HER2/CEP17 >= 2.0)."
+        }
+      ],
+      "clues": {
+        "architecture": "Solid sheets and irregular nests of high-grade invasive carcinoma infiltrating desmoplastic stroma.",
+        "cytology": "Large pleomorphic nuclei with prominent nucleoli and frequent mitoses; biomarker testing required on the invasive component only.",
+        "ihcPrompt": "Evaluate ASCO/CAP HER2 IHC scoring strictly on the invasive carcinoma (>10% contiguous tumor area) — score 3+ requires complete, intense circumferential membranous staining."
+      },
+      "diagnosis": "HER2-positive (score 3+) invasive breast carcinoma",
+      "differentials": [
+        {
+          "entity": "HER2 score 2+ (equivocal)",
+          "distinguishingFeatures": "Weak-to-moderate complete membranous staining in >10% of cells (or intense complete staining in <=10%); mandates reflex ISH testing."
+        },
+        {
+          "entity": "DCIS-only HER2 overexpression",
+          "distinguishingFeatures": "Strong 3+ staining confined solely to in situ carcinoma ducts must NEVER be scored as invasive HER2 positivity."
+        }
+      ],
+      "criteria": [
+        "ASCO/CAP 3+: Circumferential membrane staining that is complete, intense, and within >10% of invasive tumor cells",
+        "Evaluated exclusively in the invasive component (excluding adjacent DCIS)",
+        "Corresponds with ERBB2 gene amplification on dual-probe FISH (HER2/CEP17 >= 2.0 and average HER2 copy number >= 4.0)"
+      ],
+      "signOutPearl": "Always correlate the IHC slide back to the H&E to ensure you are scoring invasive tumor rather than DCIS — high-grade DCIS is frequently HER2 3+ even when the adjacent invasive component is HER2-negative!",
+      "references": [
+        {
+          "citation": "Wolff AC et al. Human Epidermal Growth Factor Receptor 2 Testing in Breast Cancer: ASCO-CAP Guideline Update. J Clin Oncol. 2023."
+        },
+        {
+          "citation": "Marvin 101 / Manuel Medina Pérez / Difu Wu, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Her2neu_3%2Bstaining.jpg"
+        }
+      ]
+    },
+    {
+      "id": "bio-002",
+      "category": "biomarkers-other",
+      "difficulty": "consult",
+      "order": 2,
+      "clinicalStem": "58-year-old woman with hormone receptor-positive invasive breast carcinoma undergoing reflex biomarker and ISH evaluation.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-002/he-high.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_intermediate_magnification.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-002/ihc-her2-low.webp",
+          "width": 760,
+          "height": 570,
+          "attribution": "Itayba, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:HER2(2).jpg",
+          "stain": "HER2 (IHC 1+/2+)",
+          "interpretation": "Faint-to-weak, incomplete/barely perceptible membranous staining across >10% of invasive cells without circumferential chicken-wire intensity."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-002/ihc-her2-fish-neg.webp",
+          "width": 1200,
+          "height": 648,
+          "attribution": "Manuel Medina Pérez, Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hibridaci%C3%B3n_in_situ_del_gen_Her2_(no_amplificado).jpg",
+          "stain": "HER2 FISH (Non-amplified)",
+          "interpretation": "Dual-probe FISH showing normal non-amplified 1:1 ratio of red ERBB2 and green CEP17 signals (2 red / 2 green per nucleus)."
+        }
+      ],
+      "clues": {
+        "architecture": "Infiltrating invasive carcinoma tubules and nests evaluated at 20x-40x objective to accurately distinguish faint/incomplete membranous reactivity from IHC 0.",
+        "cytology": "Low-to-intermediate grade invasive carcinoma cells requiring careful high-power inspection of membrane completeness and intensity.",
+        "ihcPrompt": "Inspect HER2 IHC at 40x to separate IHC 0 (no staining or <=10% faint incomplete) from IHC 1+ (incomplete faint/barely perceptible >10%) and 2+ ISH-negative ('HER2-low')."
+      },
+      "diagnosis": "HER2-low (IHC 1+/2+ ISH non-amplified) invasive carcinoma",
+      "differentials": [
+        {
+          "entity": "HER2 IHC 0 (HER2-null / ultralow)",
+          "distinguishingFeatures": "Complete absence of membrane staining, or incomplete faint membrane staining in <=10% of invasive tumor cells."
+        },
+        {
+          "entity": "HER2-positive (IHC 3+ or 2+/ISH-amplified)",
+          "distinguishingFeatures": "Intense complete circumferential 3+ membranous staining or ERBB2 amplification on FISH."
+        }
+      ],
+      "criteria": [
+        "IHC 1+: Incomplete, faint/barely perceptible membrane staining in >10% of invasive tumor cells",
+        "IHC 2+ ISH non-amplified: Weak-to-moderate complete membrane staining in >10% with negative ISH (HER2/CEP17 < 2.0 and HER2 signals < 4.0)",
+        "Both IHC 1+ and IHC 2+ ISH-negative qualify clinically as 'HER2-low' for trastuzumab deruxtecan (T-DXd) eligibility"
+      ],
+      "signOutPearl": "The distinction between HER2 IHC 0 and 1+ now directly guides trastuzumab deruxtecan eligibility — inspect borderline faint staining at 40x and add an explicit comment noting percentage of faint incomplete staining.",
+      "references": [
+        {
+          "citation": "Tarantino P et al. HER2-Low Breast Cancer: Pathological and Clinical Landscape. J Clin Oncol. 2020;38(17):1951-1962."
+        },
+        {
+          "citation": "Wolff AC et al. ASCO-CAP HER2 Testing Guideline Update. J Clin Oncol. 2023."
+        }
+      ]
+    },
+    {
+      "id": "bio-003",
+      "category": "biomarkers-other",
+      "difficulty": "core",
+      "order": 3,
+      "clinicalStem": "55-year-old woman with a 1.9 cm invasive breast carcinoma; hormone receptor and proliferation biomarker panel submitted for adjuvant endocrine/chemotherapy planning.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-003/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-003/ihc-er.webp",
+          "width": 1200,
+          "height": 1107,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Invasive_Lobular_Carcinoma,_Estrogen_Receptor_(42352322550).jpg",
+          "stain": "ER",
+          "interpretation": "Strong diffuse nuclear estrogen receptor expression across >90% of invasive tumor nuclei (positive, ER high)."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-003/ihc-pr.webp",
+          "width": 873,
+          "height": 657,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_progesterone_in_invasive_lobular_carcinoma,_staining_61-70_percent.jpg",
+          "stain": "PR",
+          "interpretation": "Moderate-to-strong nuclear progesterone receptor positivity in ~65% of invasive tumor cells."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-003/ihc-ki67.webp",
+          "width": 887,
+          "height": 709,
+          "attribution": "Sandi Shen et al., Wikimedia Commons",
+          "license": "CC-BY 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Positive_immunohistochemistry_of_KI-67_in_invasive_breast_cancer.jpg",
+          "stain": "Ki-67",
+          "interpretation": "Nuclear Ki-67 immunostaining illustrating proliferation fraction quantification across hot-spot/global tumor fields."
+        }
+      ],
+      "clues": {
+        "architecture": "Invasive carcinoma cords and nests with internal benign mammary ducts serving as an essential positive internal control for ER/PR scoring.",
+        "cytology": "Assess strictly nuclear staining intensity and percentage (1%-10% = ER Low Positive; >10% = Positive) on ER and PR, plus nuclear Ki-67 proliferation fraction.",
+        "ihcPrompt": "Verify positive nuclear staining in adjacent normal breast epithelium before scoring ER/PR; report both % positive nuclei and average intensity."
+      },
+      "diagnosis": "ER/PR-positive hormone receptor and Ki-67 biomarker assessment",
+      "differentials": [
+        {
+          "entity": "ER-low positive (1%-10%)",
+          "distinguishingFeatures": "Only 1%-10% of tumor nuclei stain; requires mandatory ASCO/CAP comment noting limited endocrine response data and biology often closer to ER-negative."
+        },
+        {
+          "entity": "False-negative ER due to cold ischemia",
+          "distinguishingFeatures": "Absence of staining in adjacent benign normal ducts signals pre-analytic fixation failure requiring repeat testing on another block."
+        }
+      ],
+      "criteria": [
+        "ASCO/CAP ER/PR positive: >=1% nuclear staining in invasive tumor cells (1%-10% reported separately as ER Low Positive)",
+        "Internal normal breast duct epithelium must show heterogeneous nuclear positivity as an intrinsic control",
+        "Ki-67 scoring requires standardized counting in invasive tumor fields (IKWG: <=5% low vs >=30% high clinically decisive)"
+      ],
+      "signOutPearl": "No internal control staining in benign ducts = invalid negative ER/PR! Cold ischemia (>1 hr) and decalcification rapidly degrade ER immunoreactivity.",
+      "references": [
+        {
+          "citation": "Allison KH et al. Estrogen and Progesterone Receptor Testing in Breast Cancer: ASCO/CAP Guideline Update. J Clin Oncol. 2020."
+        },
+        {
+          "citation": "Ed Uthman, M.D. / Mikael Häggström, M.D. / Sandi Shen et al., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Invasive_Lobular_Carcinoma,_Estrogen_Receptor_(42352322550).jpg"
+        }
+      ]
+    },
+    {
+      "id": "bio-004",
+      "category": "biomarkers-other",
+      "difficulty": "core",
+      "order": 4,
+      "clinicalStem": "64-year-old woman with chronic unilateral scaling, crusting, and eczematous erythema of the right nipple-areolar complex refractory to topical steroids; punch biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-004/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_PagetDisease_LP_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-004/he-med.webp",
+          "width": 1200,
+          "height": 805,
+          "attribution": "Almubarak Amena F et al., Cureus, 2026",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13864167/",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-004/he-high.webp",
+          "width": 1200,
+          "height": 769,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_PagetsDisease_PA.JPG",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-004/ihc-her2.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Almubarak Amena F et al., Cureus, 2026",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13864167/",
+          "stain": "HER2",
+          "interpretation": "Strong, complete, diffuse 3+ membranous HER2 expression selectively highlights the intraepidermal neoplastic cells."
+        }
+      ],
+      "clues": {
+        "architecture": "Single cells and small cohesive nests permeating upward through all layers of hyperplastic/acanthotic nipple epidermis (pagetoid spread) with basal compression of keratinocytes.",
+        "cytology": "Large atypical epithelioid cells with abundant pale, vacuolated/amphophilic cytoplasm, eccentric hyperchromatic nuclei, and prominent nucleoli.",
+        "ihcPrompt": "Confirm adenocarcinoma phenotype with CK7+, HER2+ (positive in ~85%-90%), and GATA3+, while excluding squamous Bowen disease (p63+/CK5/6+) and melanoma in situ (SOX10+/S100+/Melan-A+)."
+      },
+      "diagnosis": "Paget disease of the nipple",
+      "differentials": [
+        {
+          "entity": "Melanoma in situ",
+          "distinguishingFeatures": "Positive for SOX10, S100, Melan-A, and HMB-45; negative for CK7, GATA3, and HER2."
+        },
+        {
+          "entity": "Pagetoid Bowen disease (SCCIS)",
+          "distinguishingFeatures": "Expresses p63, CK5/6, and p40; negative for CK7, HER2, and mucin; shows intercellular bridges and dyskeratosis."
+        },
+        {
+          "entity": "Toker cells",
+          "distinguishingFeatures": "Bland clear nipple epidermal cells lacking nuclear atypia, positive for CK7 but consistently HER2-negative."
+        }
+      ],
+      "criteria": [
+        "Intraepidermal spread of large pale-to-clear malignant glandular cells in nipple skin",
+        "CK7+, GATA3+, and strong membranous HER2 positivity in the majority of cases",
+        "Negative for SOX10/S100/Melan-A (excluding melanoma) and p63 (excluding Bowen disease)",
+        "Strongly associated (>85%-90%) with underlying DCIS or invasive breast carcinoma"
+      ],
+      "signOutPearl": "Always keep the classic 3-marker pagetoid panel in mind for nipple skin: CK7/HER2/GATA3 (glandular), SOX10/Melan-A (melanoma), and p63 (Bowen disease). Remember dermal microinvasion limited to nipple skin without a parenchymal mass should be evaluated carefully before staging.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb / PMC13864167.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13864167/"
+        }
+      ]
+    },
+    {
+      "id": "bio-005",
+      "category": "biomarkers-other",
+      "difficulty": "consult",
+      "order": 5,
+      "clinicalStem": "41-year-old woman presenting with bloody nipple discharge and a small, firm, erythematous eroded 0.9 cm nodule protruding from the nipple.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-005/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_LP_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-005/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_MP_SNP.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-005/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Nipple_adenoma_-_very_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-005/ihc-p63.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_p63_14BR***.jpg",
+          "stain": "p63",
+          "interpretation": "Continuous nuclear p63 staining confirms intact outer myoepithelial cells around every glandular and papillary structure."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-005/ihc-sma.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_SMA_14BR***.jpg",
+          "stain": "SMA",
+          "interpretation": "Circumferential SMA reactivity highlights the uninterrupted basal myoepithelial rim throughout the crowded dermal glands."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-005/ihc-ck5.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_CK5_14BR***.jpg",
+          "stain": "CK5",
+          "interpretation": "Heterogeneous mosaic CK5 expression confirms benign polyclonal epithelial proliferation inside the floridly hyperplastic ducts."
+        }
+      ],
+      "clues": {
+        "architecture": "Well-circumscribed subepidermal proliferation of crowded tubules, florid adenosis, and papillary fronds opening directly onto ulcerated or acanthotic nipple epidermis, often embedded in fibrotic stroma creating a pseudoinfiltrative appearance.",
+        "cytology": "Dual-layer epithelium with bland luminal cells, apocrine snouts, and intact outer myoepithelial layer without high-grade atypia.",
+        "ihcPrompt": "Verify continuous dual myoepithelial rimming (p63+, SMA+) and mosaic high-molecular-weight cytokeratin (CK5/6+) to definitively exclude invasive carcinoma and syringomatous adenoma."
+      },
+      "diagnosis": "Nipple adenoma (florid papillomatosis of the nipple)",
+      "differentials": [
+        {
+          "entity": "Invasive breast carcinoma, NST / tubular carcinoma",
+          "distinguishingFeatures": "Lacks the continuous p63/SMA myoepithelial layer around crowded stromal tubules and lacks mosaic CK5."
+        },
+        {
+          "entity": "Syringomatous tumor of the nipple",
+          "distinguishingFeatures": "Infiltrative comma/tadpole-shaped squamous-metaplastic tubules infiltrating smooth muscle and perineural spaces of the nipple."
+        },
+        {
+          "entity": "Paget disease of the nipple",
+          "distinguishingFeatures": "Single large atypical HER2+/CK7+ cells infiltrating intact epidermis rather than a subepidermal dual-layer adenomatous mass."
+        }
+      ],
+      "criteria": [
+        "Subepidermal circumscribed florid adenosis, papillary hyperplasia, and/or sclerosing papillomatosis of nipple ducts",
+        "May mimic invasive carcinoma clinically (erythematous ulcerated nipple) and at low power (fibrotic pseudoinfiltration)",
+        "Intact continuous p63/SMA myoepithelial layer and mosaic CK5/6 expression"
+      ],
+      "signOutPearl": "Clinically mimics Paget disease and microscopically mimics invasive carcinoma in scarred nipple stroma — p63, SMA, and CK5/6 immediately reveal the benign dual-layer architecture.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb / Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_NippleAdenoma_p63_14BR***.jpg"
+        }
+      ]
+    },
+    {
+      "id": "bio-006",
+      "category": "biomarkers-other",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "67-year-old woman presenting with violaceous cutaneous plaques and an enlarging hemorrhagic breast mass 7 years after breast-conserving surgery and adjuvant radiation therapy.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-006/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_Angiosarcoma_LP_CTR.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-006/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_Angiosarcoma_LowGradeArea_MP_CTR.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-006/he-high.webp",
+          "width": 1200,
+          "height": 1003,
+          "attribution": "Sinou Natalia et al., Cureus, 2026",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13785835/",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-006/ihc-cd31.webp",
+          "width": 1200,
+          "height": 1005,
+          "attribution": "Sinou Natalia et al., Cureus, 2026",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13785835/",
+          "stain": "CD31",
+          "interpretation": "Strong, diffuse membranous CD31 expression confirms endothelial lineage across the anastomosing vascular channels and solid areas."
+        },
+        {
+          "url": "/slides/biomarkers-other/bio-006/ihc-fli1.webp",
+          "width": 1200,
+          "height": 1004,
+          "attribution": "Sinou Natalia et al., Cureus, 2026",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13785835/",
+          "stain": "FLI-1",
+          "interpretation": "Strong diffuse nuclear FLI-1 expression highlights the malignant endothelial nuclei."
+        }
+      ],
+      "clues": {
+        "architecture": "Irregular, freely anastomosing blood-filled vascular channels dissecting through adipose tissue and mammary parenchyma, alternating with papillary tufts and solid spindle/epithelioid foci with blood lakes.",
+        "cytology": "Plump, hyperchromatic, pleomorphic endothelial nuclei piling up along channels and displaying mitotic figures.",
+        "ihcPrompt": "Confirm vascular lineage with CD31, ERG, and FLI-1 (and exclude carcinoma with negative keratins); test MYC (positive/amplified in radiation-associated secondary angiosarcoma, typically negative in atypical vascular lesions and primary angiosarcoma)."
+      },
+      "diagnosis": "Mammary angiosarcoma",
+      "differentials": [
+        {
+          "entity": "Atypical vascular lesion (AVL)",
+          "distinguishingFeatures": "Small circumscribed superficial dermal post-radiation proliferation lacking fat dissection, endothelial multilayering/pleomorphism, mitoses, and MYC amplification."
+        },
+        {
+          "entity": "Perilobular hemangioma",
+          "distinguishingFeatures": "Small (<2 mm) circumscribed non-anastomosing lobular capillaries lined by flat bland endothelium."
+        },
+        {
+          "entity": "Pseudoangiomatous stromal hyperplasia (PASH)",
+          "distinguishingFeatures": "Empty bloodless collagenous slits negative for CD31 and ERG."
+        }
+      ],
+      "criteria": [
+        "Anastomosing vasoformative channels infiltrating adipose tissue and surrounding breast lobules",
+        "Endothelial nuclear hyperchromasia, tufting/papillary formations, blood lakes, and mitoses",
+        "CD31+, ERG+, FLI-1+, keratin-negative",
+        "Secondary post-radiation tumors harbor high-level MYC amplification (MYC IHC positive)"
+      ],
+      "signOutPearl": "Any post-radiation vascular lesion >1-2 cm, dissecting fat, or showing endothelial atypia/mitoses demands MYC IHC/FISH — radiation-associated angiosarcoma harbors MYC amplification in >90% of cases, unlike benign AVL.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "PMC13785835 / Sarahkayb, Wikimedia Commons.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13785835/"
+        }
+      ]
+    },
+    {
+      "id": "bio-007",
+      "category": "biomarkers-other",
+      "difficulty": "consult",
+      "order": 7,
+      "clinicalStem": "51-year-old woman presenting with rapid-onset diffuse breast enlargement, erythema, warmth, and peau d'orange skin edema over 6 weeks; skin punch biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-007/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Takashi Fujisawa, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:IBC-HE.png",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-007/ihc-d240.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Takashi Fujisawa, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:IBC-D2-40.png",
+          "stain": "D2-40",
+          "interpretation": "Podoplanin (D2-40) crisply delineates the attenuated lymphatic endothelial walls encircling intraluminal carcinoma tumor emboli."
+        }
+      ],
+      "clues": {
+        "architecture": "Cohesive clusters and nests of high-grade carcinoma distending superficial and deep dermal lymphatic spaces beneath uninvolved epidermis, accompanied by dermal edema and perivascular lymphocytes.",
+        "cytology": "High-grade pleomorphic epithelial cells with prominent nucleoli forming tight intralymphatic tumor emboli.",
+        "ihcPrompt": "Use D2-40 (podoplanin) and CD31 to prove true dermal lymphatic tumor emboli rather than stromal retraction artifact around invasive carcinoma."
+      },
+      "diagnosis": "Inflammatory breast carcinoma (dermal lymphatic emboli)",
+      "differentials": [
+        {
+          "entity": "Mastitis / granulomatous mastitis",
+          "distinguishingFeatures": "Shows acute/granulomatous inflammation without intralymphatic cohesive epithelial tumor emboli."
+        },
+        {
+          "entity": "Direct dermal stromal invasion without LVI",
+          "distinguishingFeatures": "Infiltrative tumor clusters within dermal collagen lack surrounding D2-40+ lymphatic endothelial lining."
+        }
+      ],
+      "criteria": [
+        "Clinicopathologic diagnosis defined by rapid erythema/edema (peau d'orange) involving >=1/3 of breast skin (cT4d)",
+        "Dermal lymphatic tumor emboli are the hallmark histologic correlate (though clinical criteria establish cT4d)",
+        "D2-40 highlights lymphatic endothelium surrounding intravascular carcinoma emboli"
+      ],
+      "signOutPearl": "Remember the staging nuance: inflammatory breast cancer (cT4d) is a clinical diagnosis confirmed by biopsy; conversely, dermal lymphatic emboli WITHOUT clinical inflammatory skin changes do NOT qualify as cT4d!",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Takashi Fujisawa, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:IBC-D2-40.png"
+        }
+      ]
+    },
+    {
+      "id": "bio-008",
+      "category": "biomarkers-other",
+      "difficulty": "consult",
+      "order": 8,
+      "clinicalStem": "48-year-old woman undergoing lumpectomy after completing preoperative systemic chemotherapy for a prior core-proven triple-negative carcinoma; clip-localized tumor bed submitted.",
+      "heSlides": [
+        {
+          "url": "/slides/biomarkers-other/bio-008/he-med.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma_with_partial_response_to_chemotherapy.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Well-demarcated fibromyxoid, edematous, and hyalinized fibroelastotic tumor bed containing foamy hemosiderin-laden macrophages, chronic lymphocytes, and scattered residual small cords/clusters of viable carcinoma.",
+        "cytology": "Residual treated carcinoma cells show enlarged, hyperchromatic, smudgy/degenerative radiation-like nuclei and vacuolated cytoplasm with markedly reduced overall tumor cellularity.",
+        "ihcPrompt": "Use pan-cytokeratin (AE1/AE3) sparingly when sparse single-cell residual disease is suspected inside histiocyte-rich treated tumor beds; document tumor bed dimensions, % residual invasive cellularity, and % DCIS for Residual Cancer Burden (RCB) calculation."
+      },
+      "diagnosis": "Post-neoadjuvant therapy partial response (residual invasive carcinoma in tumor bed)",
+      "differentials": [
+        {
+          "entity": "Pathologic complete response (pCR / ypT0 or ypTis)",
+          "distinguishingFeatures": "Entire clip-localized fibrous/histiocytic tumor bed demonstrates 0% residual invasive carcinoma across all mapped sections."
+        },
+        {
+          "entity": "Chemotherapy-induced macrophage reaction / fat necrosis",
+          "distinguishingFeatures": "CD68+/AE1/AE3- foamy histiocytes alone without viable atypical epithelial tumor cells."
+        }
+      ],
+      "criteria": [
+        "Collapsed fibroelastotic / edematous tumor bed marking pre-treatment tumor footprint",
+        "Foamy macrophages, hemosiderin, and chronic inflammatory infiltrate reflecting tumor regression",
+        "Quantification of two-dimensional tumor bed size, overall invasive tumor cellularity (%), and residual DCIS (%) for RCB scoring"
+      ],
+      "signOutPearl": "Residual tumor cellularity after neoadjuvant therapy is estimated across the ENTIRE pre-treatment tumor bed area (not just the focal residual cluster!) — always confirm clip presence and map tumor bed blocks carefully.",
+      "references": [
+        {
+          "citation": "Symmans WF et al. Measurement of residual breast cancer burden to predict survival after neoadjuvant chemotherapy. J Clin Oncol. 2007;25(28):4414-4422."
+        },
+        {
+          "citation": "Mikael Häggström, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma_with_partial_response_to_chemotherapy.jpg"
+        }
+      ]
+    }
+  ]
+}

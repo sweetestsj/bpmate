@@ -30,7 +30,9 @@ from scripts.pipeline.fetch_pmc import (
     normalize_pmcid,
     parse_esearch_response,
     parse_oa_fcgi_response,
+    parse_pmc_cloud_metadata,
     parse_pmc_jats_xml,
+    s3_url_to_https,
 )
 from scripts.pipeline.fetch_wikimedia import (
     build_wikimedia_query_params,
@@ -641,6 +643,135 @@ class TestPmcParser(unittest.TestCase):
         self.assertEqual(parse_pmc_jats_xml(xxe_xml), [])
         self.assertEqual(parse_pmc_jats_xml("<article><broken>"), [])
         self.assertEqual(parse_pmc_jats_xml(None), [])
+
+    def test_pmc_cloud_s3_metadata_and_media_resolution(self) -> None:
+        self.assertEqual(
+            s3_url_to_https("s3://pmc-oa-opendata/PMC10009416.1/fig1.webp?md5=abc"),
+            "https://pmc-oa-opendata.s3.amazonaws.com/PMC10009416.1/fig1.webp",
+        )
+        self.assertIsNone(s3_url_to_https("s3://other-bucket/PMC1/fig1.webp"))
+        self.assertIsNone(s3_url_to_https("s3://pmc-oa-opendata/../../secret"))
+        self.assertIsNone(s3_url_to_https(None))
+
+        cc_by_json = json.dumps(
+            {
+                "pmcid": "PMC1234567",
+                "is_pmc_openaccess": True,
+                "is_retracted": False,
+                "license_code": "CC BY",
+                "citation": "Diagn Pathol. 2024",
+                "media_urls": [
+                    "s3://pmc-oa-opendata/PMC1234567.1/fig1.webp?md5=123",
+                    "s3://pmc-oa-opendata/PMC1234567.1/supp.pdf?md5=456",
+                ],
+            }
+        )
+        parsed = parse_pmc_cloud_metadata(cc_by_json)
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["license"], "CC-BY")
+        self.assertFalse(parsed["retracted"])
+        self.assertEqual(
+            parsed["media_by_name"]["fig1"],
+            "https://pmc-oa-opendata.s3.amazonaws.com/PMC1234567.1/fig1.webp",
+        )
+        self.assertNotIn("supp.pdf", parsed["media_by_name"])
+
+        # NC / ND / TDM / retracted / non-OA fail closed
+        for bad_lic in ("CC BY-NC", "CC BY-NC-ND", "TDM", "All Rights Reserved"):
+            bad_json = json.dumps(
+                {
+                    "pmcid": "PMC9999999",
+                    "is_pmc_openaccess": True,
+                    "is_retracted": False,
+                    "license_code": bad_lic,
+                    "media_urls": [],
+                }
+            )
+            self.assertIsNone(parse_pmc_cloud_metadata(bad_json))
+
+        non_oa_json = json.dumps(
+            {
+                "pmcid": "PMC9999998",
+                "is_pmc_openaccess": False,
+                "is_retracted": False,
+                "license_code": "CC BY",
+                "media_urls": [],
+            }
+        )
+        self.assertIsNone(parse_pmc_cloud_metadata(non_oa_json))
+
+        retracted_json = json.dumps(
+            {
+                "pmcid": "PMC8888888",
+                "is_pmc_openaccess": True,
+                "is_retracted": True,
+                "license_code": "CC BY",
+                "media_urls": ["s3://pmc-oa-opendata/PMC8888888.1/fig1.webp"],
+            }
+        )
+        retracted_parsed = parse_pmc_cloud_metadata(retracted_json)
+        self.assertIsNotNone(retracted_parsed)
+        assert retracted_parsed is not None
+        self.assertTrue(retracted_parsed["retracted"])
+        self.assertEqual(retracted_parsed["media_by_name"], {})
+
+        # Resolve image_url in parse_pmc_jats_xml via media_by_name stem match (.jpg -> .webp)
+        jats = """<?xml version="1.0"?>
+        <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ali="http://www.niso.org/schemas/ali/1.0/">
+          <front>
+            <article-meta>
+              <article-id pub-id-type="pmcid">PMC1234567</article-id>
+              <title-group><article-title>Cloud OA test</article-title></title-group>
+              <permissions>
+                <license license-type="open-access">
+                  <ali:license_ref>https://creativecommons.org/licenses/by/4.0/</ali:license_ref>
+                </license>
+              </permissions>
+            </article-meta>
+          </front>
+          <body>
+            <fig id="F1">
+              <label>Fig. 1</label>
+              <caption><p>Tubular carcinoma 20x.</p></caption>
+              <graphic xlink:href="fig1.jpg"/>
+            </fig>
+          </body>
+        </article>"""
+        cands = parse_pmc_jats_xml(jats, oa_packages={"PMC1234567": parsed})
+        self.assertEqual(len(cands), 1)
+        self.assertEqual(
+            cands[0]["image_url"],
+            "https://pmc-oa-opendata.s3.amazonaws.com/PMC1234567.1/fig1.webp",
+        )
+
+        # Springer/BMC CC-BY 4.0 JATS with standard third-party copyright holder disclaimer passes
+        springer_jats = """<?xml version="1.0"?>
+        <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ali="http://www.niso.org/schemas/ali/1.0/">
+          <front>
+            <article-meta>
+              <article-id pub-id-type="pmcid">PMC12857095</article-id>
+              <title-group><article-title>HER2-low breast carcinoma</article-title></title-group>
+              <permissions>
+                <license>
+                  <ali:license_ref>https://creativecommons.org/licenses/by/4.0/</ali:license_ref>
+                  <license-p>Open Access This article is licensed under a Creative Commons Attribution 4.0 International License. If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder.</license-p>
+                </license>
+              </permissions>
+            </article-meta>
+          </front>
+          <body>
+            <fig id="Fig1"><label>Fig. 1</label><caption><p>HER2 1+ IHC.</p></caption><graphic xlink:href="fig1.jpg"/></fig>
+          </body>
+        </article>"""
+        self.assertEqual(len(parse_pmc_jats_xml(springer_jats)), 1)
+
+        # Direct copyright / non-commercial restriction inside license-p still fails closed
+        bad_springer = springer_jats.replace(
+            "Creative Commons Attribution 4.0 International License.",
+            "All rights reserved; commercial reuse prohibited.",
+        )
+        self.assertEqual(parse_pmc_jats_xml(bad_springer), [])
 
     def test_extract_safe_pmc_images_blocks_traversal_and_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

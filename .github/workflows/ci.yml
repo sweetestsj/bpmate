@@ -45,7 +45,7 @@ jobs:
         run: npm run test:pipeline
 
       - name: Validate Packs
-        run: npm run validate:packs
+        run: npm run validate:packs -- --require-all
 
       - name: Build
         run: npm run build

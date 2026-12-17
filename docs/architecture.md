@@ -75,15 +75,15 @@ The UI layer implements a slide-first **Neutral Darkroom** interface (`#121316` 
 | `src/ui/ReviewQueueModal.tsx` | Optional manual Review Queue drawer driven by `buildReviewQueue` (`review-again` prioritized before `needed-hints`), letting users jump directly to queued cases without interrupting normal forward progression. |
 | `src/ui/slideUtils.ts` | Pure UI formatting, H&E power ordering (`low` → `medium` → `high`), pinch geometry, CSS transform stringification, and external `http(s)` URL guards. |
 
-## 6. Fellowship Categories & Data Contracts
+## 6. Fellowship Categories & Populated Case Packs (Phase 3)
 
-Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
-1. `mimics` — Benign Mimics of Malignancy (`/packs/mimics.json`)
-2. `intraductal-lobular` — Intraductal & Lobular Proliferations (`/packs/intraductal-lobular.json`)
-3. `papillary` — Papillary Lesions (`/packs/papillary.json`)
-4. `invasive-special` — Invasive & Special Types (`/packs/invasive-special.json`)
-5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`)
-6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`)
+Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json` with WebP slide assets stored under `/slides/<category>/<case-id>/*.webp` (43 curated fellowship cases and 143 optimized WebP slides total, spanning both `core` and `consult` difficulties in every category):
+1. `mimics` — Benign Mimics of Malignancy (`/packs/mimics.json`, 7 cases)
+2. `intraductal-lobular` — Intraductal & Lobular Proliferations (`/packs/intraductal-lobular.json`, 7 cases)
+3. `papillary` — Papillary Lesions (`/packs/papillary.json`, 6 cases)
+4. `invasive-special` — Invasive & Special Types (`/packs/invasive-special.json`, 8 cases)
+5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`, 7 cases)
+6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`, 8 cases)
 
 ## 7. PWA & Offline Caching Strategy
 
@@ -102,17 +102,17 @@ Phase 2 provides repeatable offline-curatable procurement, multi-panel splitting
 | --- | --- |
 | `scripts/pipeline/common.py` | Pure, zero-I/O deterministic helpers (`normalize_open_license`, `is_allowed_open_license`, `has_forbidden_license_terms`, `strip_html_tags`, `sanitize_slug`, `sanitize_filename`, `parse_caption`, `magnification_to_power`). Maintains exact license allowlist parity with `src/core/schema.ts` (`CC0`, `CC-BY`, `CC-BY-SA`, `Public Domain`, `PD-*`), failing closed on NC/ND (including digit-adjacent `NC4.0`/`ND4.0`), commercial prohibitions, unknown modifiers/versions, malformed inputs, and reserved prototype/filesystem slugs while allowing `unrestricted use` prose. |
 | `scripts/pipeline/fetch_wikimedia.py` | Wikimedia Commons MediaWiki Action API fetcher (`--query`, `--category`, `--contributor` modes). Separates pure parameter construction (`build_wikimedia_query_params`) and fail-closed JSON filtering (`parse_wikimedia_response` enforcing MIME allowlists, `min_dim >= 500`, valid HTTP(S) URLs, non-contradictory `UsageTerms`, and open licenses) from staged image download I/O. |
-| `scripts/pipeline/fetch_pmc.py` | PubMed Central Open Access fetcher combining E-utilities (`esearch.fcgi` automatically scoped with `open access[filter]` + `efetch.fcgi` JATS XML) and `oa.fcgi` package lookup. Pure XML/JSON parsers (`_safe_parse_xml` blocking `<!ENTITY>` and inline DTDs against XXE, `parse_oa_fcgi_response` marking `retracted: True` and dropping NC/ND packages, and `parse_pmc_jats_xml` rejecting retracted PMCIDs, verifying `<ali:license_ref>`/`<license-p>`, and extracting `<fig>`/`<graphic>` captions) pair with traversal-safe `.tar.gz` extraction (`extract_safe_pmc_images_from_tar` rejecting `..`, absolute paths, symlinks, and oversized members). |
+| `scripts/pipeline/fetch_pmc.py` | PubMed Central Open Access fetcher combining E-utilities (`esearch.fcgi` automatically scoped with `open access[filter]` + `efetch.fcgi` JATS XML) and `oa.fcgi` package lookup. Pure XML/JSON parsers (`_safe_parse_xml` blocking `<!ENTITY>` and inline DTDs against XXE, `parse_oa_fcgi_response` marking `retracted: True` and dropping NC/ND packages, and `parse_pmc_jats_xml` rejecting retracted PMCIDs, verifying `<ali:license_ref>`/`<license-p>` while safely recognizing Springer Nature's standard CC-BY third-party boilerplate clause without relaxing NC/ND/copyright fail-closed rejection, and extracting `<fig>`/`<graphic>` captions) pair with traversal-safe `.tar.gz` extraction (`extract_safe_pmc_images_from_tar` rejecting `..`, absolute paths, symlinks, and oversized members). |
 | `scripts/pipeline/split_panels.py` | Deterministic Pillow composite figure splitter (`detect_gutters`, `split_image_panels`, `split_panels_file`, `crop_panel_borders`, `crop_corner_label`, `parse_grid_spec`). Computes row/column luminance profiles to detect uniform white (`mean >= 248.0`) or dark (`mean <= 28.0`) gutters separating `2×1`/`1×2`/`2×2`/`2×3` panels, converts CMYK/non-PNG modes safely before saving, supports explicit `RxC` grids or auto-detection, and cleanly strips corner letter labels (`A`/`B`/`C`/`D`) and border margins. |
-| `scripts/pipeline/optimize_slide.py` | Deterministic quality gate and WebP encoder (`compute_sharpness_score`, `to_clean_rgb`, `optimize_slide_image`, `optimize_slide_file`). Enforces minimum short-side dimensions (`>= 500px`), Pillow `FIND_EDGES` variance sharpness (`>= 20.0`), EXIF orientation transposition, alpha-on-white flattening, full EXIF/XMP/ICC metadata stripping, LANCZOS downscaling (`max_dim = 1600`), and SHA-256 checksum reporting. |
+| `scripts/pipeline/optimize_slide.py` | Deterministic quality gate and WebP encoder (`compute_sharpness_score`, `to_clean_rgb`, `optimize_slide_image`, `optimize_slide_file`). Enforces minimum short-side dimensions (`>= 500px`), Pillow `FIND_EDGES` variance sharpness (`>= 20.0`, or `12.0` on visually verified pale-field 40×/100× oil-immersion stains), EXIF orientation transposition, alpha-on-white flattening, full EXIF/XMP/ICC metadata stripping, LANCZOS downscaling (`max_dim = 1200` for curated packs, default `1600`), and SHA-256 checksum reporting. |
 | `scripts/pipeline/requirements.txt` | Python pipeline runtime dependencies (`pillow>=10.0.0`). |
 
 ### Build-Time & CI Pack Validator (`scripts/validate-packs.ts`)
 
-`scripts/validate-packs.ts` (invoked via `npm run validate:packs`) validates populated `public/packs/*.json` packs and `public/slides/*` assets against the exact runtime domain contracts:
+`scripts/validate-packs.ts` (invoked via `npm run validate:packs -- --require-all` in CI) validates populated `public/packs/*.json` packs and `public/slides/*` assets against the exact runtime domain contracts:
 
 1. **Shared Core Schema**: Imports `CATEGORY_IDS` and `validateCategoryPack` from `src/core` so build-time validation cannot drift from runtime validation.
 2. **Zero-Dependency Binary Image Verification**: Parses real WebP (`VP8 `, `VP8L`, `VP8X`), PNG (`IHDR` requiring `ihdrLength === 13` and `>= 29` bytes), and JPEG (`SOF*`) headers (`parseImageDimensions`), verifying format-vs-extension match, actual short-side resolution (`>= 500px`), and metadata-to-binary dimension parity within `±2px` tolerance.
 3. **Security & Pedagogical Guardrails**: Enforces filename-to-category matching (`<category>.json`), globally unique case IDs across packs, spoiler-free `clinicalStem` (`hasDiagnosisSpoiler`, normalizing punctuation/hyphens/apostrophes, trailing parenthetical acronyms, and short-acronym boundaries), and traversal-safe `/slides/...` asset resolution (`resolveSafeLocalSlidePath` + symlink `realpathSync` containment verifying both `public/slides` and slide files stay strictly within `public/`).
-4. **Phase-Aware Strictness**: Allows zero populated packs by default during Phase 2 infrastructure checks while failing non-zero on `--require-all` until all 6 category packs are curated in Phase 3.
+4. **Full-Catalog CI Enforcement**: CI runs `npm run validate:packs -- --require-all` on every PR and push to guarantee all 6 category packs remain populated, schema-valid, open-access licensed, and backed by verified WebP slide assets.
 

@@ -1,0 +1,578 @@
+{
+  "schemaVersion": 1,
+  "category": "intraductal-lobular",
+  "title": "Intraductal & Lobular Proliferations",
+  "updatedAt": "2026-12-17T00:00:00Z",
+  "cases": [
+    {
+      "id": "intraductal-001",
+      "category": "intraductal-lobular",
+      "difficulty": "core",
+      "order": 1,
+      "clinicalStem": "43-year-old woman undergoing core needle biopsy for mild breast nodularity and benign-appearing microcalcifications.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Librepath, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Proliferative_fibrocystic_changes_--_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/he-med.webp",
+          "width": 898,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_usual_ductal_hyperplasia,_original.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/he-high.webp",
+          "width": 898,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_usual_ductal_hyperplasia,_original.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/ihc-ck56.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_with_cytokeratin_5_6_antibodies_in_usual_ductal_hyperplasia_showing_mosaic_pattern.jpg",
+          "stain": "CK5/6",
+          "interpretation": "Strong heterogeneous mosaic staining with CK5/6 confirms polyclonal basal/luminal admixture characteristic of benign hyperplasia."
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/ihc-er.webp",
+          "width": 897,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_usual_ductal_hyperplasia,_original.jpg",
+          "stain": "ER",
+          "interpretation": "Patchy, heterogeneous nuclear ER reactivity across a subset of proliferating cells rather than diffuse clonal uniformity."
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-001/ihc-calponin.webp",
+          "width": 898,
+          "height": 1200,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_usual_ductal_hyperplasia,_original.jpg",
+          "stain": "Calponin",
+          "interpretation": "Intact circumferential calponin staining highlights the preserved outer myoepithelial cell layer around the distended duct."
+        }
+      ],
+      "clues": {
+        "architecture": "Expanded ducts filled with streaming, swirling epithelial bridges and peripheral irregular slit-like fenestrations.",
+        "cytology": "Heterogeneous population of cells with overlapping oval nuclei, indistinct cell borders, focal nuclear grooves, and occasional intranuclear pseudoinclusions.",
+        "ihcPrompt": "Use CK5/6 + ER to distinguish borderline streaming proliferations from atypical/clonal ductal lesions: benign hyperplasia shows mosaic CK5/6 and patchy ER."
+      },
+      "diagnosis": "Usual ductal hyperplasia (UDH)",
+      "differentials": [
+        {
+          "entity": "Atypical ductal hyperplasia (ADH)",
+          "distinguishingFeatures": "Monomorphic clonal population with crisp cell borders, rigid cribriform arches, complete CK5/6 loss, and diffuse strong ER positivity."
+        },
+        {
+          "entity": "Low-grade DCIS",
+          "distinguishingFeatures": "Uniformly atypical clonal ductal proliferation spanning >2 mm or >=2 complete duct spaces with CK5/6 negativity and diffuse ER."
+        }
+      ],
+      "criteria": [
+        "Streaming / mat-like syncytial architecture with irregular peripheral slit-like spaces",
+        "Polymorphous overlapping oval nuclei with indistinct cell borders",
+        "Mosaic high-molecular-weight cytokeratin (CK5/6) positivity",
+        "Heterogeneous/patchy ER expression"
+      ],
+      "signOutPearl": "Slit-like peripheral fenestrations + swirling nuclei + mosaic CK5/6 + patchy ER = polyclonal usual hyperplasia; rigid bridges + CK5/6 loss + diffuse ER = clonal atypia.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_usual_ductal_hyperplasia,_original.jpg"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-002",
+      "category": "intraductal-lobular",
+      "difficulty": "core",
+      "order": 2,
+      "clinicalStem": "48-year-old woman with grouped amorphous microcalcifications on screening mammography; stereotactic vacuum-assisted biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-002/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Columnar_cell_change_--_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-002/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Columnar_cell_change_--_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-002/he-fea.webp",
+          "width": 1200,
+          "height": 899,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_FlatAtypia_(3)_PA.JPG",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Dilated terminal duct lobular units lined by 1 to several flat layers of columnar-to-cuboidal epithelium containing luminal secretions and microcalcifications, without true bridges or micropapillae.",
+        "cytology": "Transition from bland elongated columnar nuclei with apical snouts to rounded, monomorphic, mildly atypical nuclei showing loss of polarity and prominent nucleoli.",
+        "ihcPrompt": "Flat epithelial lesions show diffuse strong ER positivity and loss of CK5/6, but morphology (flat architecture without complex architectural patterns) defines the diagnosis."
+      },
+      "diagnosis": "Flat epithelial atypia (FEA) / columnar cell change",
+      "differentials": [
+        {
+          "entity": "Atypical ductal hyperplasia (ADH)",
+          "distinguishingFeatures": "Exhibits complex architectural patterns (micropapillae, cribriform arches, rigid bridges, or tufts) beyond simple flat 1-5 cell layers."
+        },
+        {
+          "entity": "Columnar cell change without atypia",
+          "distinguishingFeatures": "Displays elongated ovoid nuclei oriented perpendicular to the basement membrane without rounded monomorphic low-grade nuclear atypia."
+        }
+      ],
+      "criteria": [
+        "Dilated acini in TDLUs with luminal secretions and calcifications",
+        "Flat 1-5 cell-layer lining lacking true arcades, micropapillae, or cribriforming",
+        "Low-grade monomorphic round-to-ovoid nuclei with loss of polarity and prominent apical snouts"
+      ],
+      "signOutPearl": "Once you see low-grade round clonal nuclei with apical snouts in dilated calcified acini, scrutinize carefully for any tufting, micropapillae, or arches that would upgrade FEA to ADH.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Nephron / Sarahkayb, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_FlatAtypia_(3)_PA.JPG"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-003",
+      "category": "intraductal-lobular",
+      "difficulty": "core",
+      "order": 3,
+      "clinicalStem": "50-year-old woman undergoing stereotactic core needle biopsy for a 4 mm cluster of indeterminate microcalcifications.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-003/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_ductal_hyperplasia_-_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-003/he-med.webp",
+          "width": 800,
+          "height": 1200,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_ductal_hyperplasia_-_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-003/he-high.webp",
+          "width": 800,
+          "height": 1200,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_ductal_hyperplasia_-_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Focal cribriform/micropapillary proliferation with rigid rounded lumina and cellular bridges involving a single duct space (<2 mm total extent).",
+        "cytology": "Monomorphic population of small round-to-oval cells with distinct cell borders and evenly spaced nuclei, focally admixed with benign polarization along the periphery.",
+        "ihcPrompt": "Lesional cells demonstrate diffuse strong ER positivity and complete loss of CK5/6, contrasting with any adjacent mosaic CK5/6+ usual hyperplasia."
+      },
+      "diagnosis": "Atypical ductal hyperplasia (ADH)",
+      "differentials": [
+        {
+          "entity": "Low-grade DCIS",
+          "distinguishingFeatures": "Shares identical cytology and architecture but involves >=2 complete duct spaces or spans >2 mm in contiguous linear extent."
+        },
+        {
+          "entity": "Usual ductal hyperplasia (UDH)",
+          "distinguishingFeatures": "Streaming overlapping cells with indistinct borders, slit-like peripheral spaces, mosaic CK5/6, and patchy ER."
+        }
+      ],
+      "criteria": [
+        "Monomorphic low-grade clonal epithelial proliferation with crisp cell membranes",
+        "Rigid cribriform arches, Roman bridges, or club-shaped micropapillae",
+        "Limited quantitative extent (<2 complete duct spaces and <=2 mm overall span)"
+      ],
+      "signOutPearl": "Quantitative extent is the razor edge between ADH and low-grade DCIS: verify whether the uniform cribriform proliferation spans >2 mm or >=2 complete spaces across all levels.",
+      "references": [
+        {
+          "citation": "Page DL et al. Atypical hyperplastic lesions of the breast. Cancer. 1985;55(11):2698-2708."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Atypical_ductal_hyperplasia_-_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-004",
+      "category": "intraductal-lobular",
+      "difficulty": "core",
+      "order": 4,
+      "clinicalStem": "55-year-old woman with a 1.8 cm segmental area of fine pleomorphic microcalcifications on mammography; core needle biopsy performed.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-004/he-med.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_Cribriform_MP_CTR.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-004/he-high.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "Difu Wu, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:S10-5263_H%26E_20x_DCIS.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-004/ihc-ecad.webp",
+          "width": 1200,
+          "height": 886,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_E-cadherin_in_ductal_carcinoma_in_situ.jpg",
+          "stain": "E-cadherin",
+          "interpretation": "Strong crisp membranous E-cadherin positivity confirms ductal lineage and rules out lobular neoplasia."
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-004/ihc-p120.webp",
+          "width": 1200,
+          "height": 886,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_p120_in_ductal_carcinoma_in_situ.jpg",
+          "stain": "p120",
+          "interpretation": "Membranous p120 catenin localization corroborates intact E-cadherin-catenin complexes of ductal phenotype."
+        }
+      ],
+      "clues": {
+        "architecture": "Multiple adjacent expanded ducts filled by rigid geometric cribriform proliferations with punched-out round lumina and intact outer basement membrane contours.",
+        "cytology": "Uniform monomorphic low-to-intermediate grade epithelial cells polarized around secondary lumina with crisp cell borders and rare mitoses.",
+        "ihcPrompt": "Use p63/SMMHC to confirm intact outer myoepithelial rimming (excluding invasive cribriform carcinoma) and E-cadherin/p120 if lobular involvement is in the differential."
+      },
+      "diagnosis": "Low-grade cribriform ductal carcinoma in situ (DCIS)",
+      "differentials": [
+        {
+          "entity": "Atypical ductal hyperplasia (ADH)",
+          "distinguishingFeatures": "Restricted to <2 duct spaces and <=2 mm overall extent."
+        },
+        {
+          "entity": "Classic LCIS",
+          "distinguishingFeatures": "Solid discohesive expansion of lobular acini with intracytoplasmic vacuoles, loss of membranous E-cadherin, and cytoplasmic p120."
+        },
+        {
+          "entity": "Invasive cribriform carcinoma",
+          "distinguishingFeatures": "Infiltrative angulated cribriform nests within desmoplastic stroma completely lacking peripheral p63/SMMHC myoepithelium."
+        }
+      ],
+      "criteria": [
+        "Clonal monomorphic ductal proliferation spanning >=2 duct spaces or >2 mm",
+        "Rigid cookie-cutter cribriform fenestrations and polarized secondary lumina",
+        "Preserved outer myoepithelial rim and membranous E-cadherin / p120 positivity"
+      ],
+      "signOutPearl": "Always check ER status on DCIS and inspect surrounding stroma carefully — cribriform spaces that appear angulated or show stromal retraction warrant p63/SMMHC to exclude invasion.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Sarahkayb / Difu Wu / Mikael Häggström, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_Cribriform_MP_CTR.jpg"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-005",
+      "category": "intraductal-lobular",
+      "difficulty": "core",
+      "order": 5,
+      "clinicalStem": "59-year-old woman with linear branching casting microcalcifications spanning 3.2 cm in the upper outer quadrant on diagnostic mammography.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-005/he-low.webp",
+          "width": 1200,
+          "height": 900,
+          "attribution": "Sarahkayb, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Breast_DCIS_Solid_SNP.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-005/he-med.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "Difu Wu, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Comedo_DCIS.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-005/he-high.webp",
+          "width": 1200,
+          "height": 898,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_high-grade_DCIS,_original.jpg",
+          "power": "high",
+          "magnificationLabel": "40x"
+        }
+      ],
+      "ihcSlides": [],
+      "clues": {
+        "architecture": "Expanded ducts filled by solid sheets of neoplastic cells containing central geographic zones of eosinophilic necrotic debris and frequent dystrophic calcifications, surrounded by periductal desmoplasia/inflammation.",
+        "cytology": "Markedly pleomorphic large nuclei (>3x RBC diameter) with coarse chromatin, prominent nucleoli, frequent mitoses, and apoptotic bodies.",
+        "ihcPrompt": "Verify intact peripheral p63/SMMHC around suspicious irregular ducts to exclude stromal microinvasion when periductal inflammation obscures the duct border."
+      },
+      "diagnosis": "High-grade ductal carcinoma in situ (DCIS) with comedonecrosis",
+      "differentials": [
+        {
+          "entity": "Pleomorphic LCIS",
+          "distinguishingFeatures": "Also shows high nuclear grade and comedonecrosis, but displays discohesive lobular growth with loss of E-cadherin and aberrant cytoplasmic p120."
+        },
+        {
+          "entity": "Invasive carcinoma with central necrosis",
+          "distinguishingFeatures": "Irregular infiltrative nests breaching the basement membrane and completely lacking peripheral p63/SMMHC myoepithelial staining."
+        }
+      ],
+      "criteria": [
+        "High nuclear grade (>2.5-3x erythrocyte size, pleomorphism, prominent nucleoli)",
+        "Central intraluminal karyorrhectic comedonecrosis with associated calcifications",
+        "Intact peripheral myoepithelial layer without stromal invasion"
+      ],
+      "signOutPearl": "Periductal concentric fibrosis and lymphocytes around comedonecrosis DCIS frequently mask microinvasion — sample generously and verify p63/SMMHC around any small budding nests.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Difu Wu, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Histopathology_of_ductal_carcinoma_in_situ_with_comedo_necrosis.jpg"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-006",
+      "category": "intraductal-lobular",
+      "difficulty": "consult",
+      "order": 6,
+      "clinicalStem": "45-year-old woman with benign mammographic calcifications; incidental cellular focus identified inside adjacent benign breast parenchyma on core biopsy.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-006/he-low.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_lobular_hyperplasia_--_low_mag.jpg",
+          "power": "low",
+          "magnificationLabel": "4x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-006/he-med.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_lobular_hyperplasia_--_intermed_mag.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-006/he-high.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_lobular_hyperplasia_--_high_mag.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-006/ihc-ecad.webp",
+          "width": 1200,
+          "height": 800,
+          "attribution": "Nephron, Wikimedia Commons",
+          "license": "CC-BY-SA 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Atypical_lobular_hyperplasia_-_E-cadherin_--_high_mag.jpg",
+          "stain": "E-cadherin",
+          "interpretation": "Complete loss of membranous E-cadherin in the proliferating monomorphic lobular cells, with retained membranous staining in residual normal luminal cells."
+        }
+      ],
+      "clues": {
+        "architecture": "Monomorphic intralobular proliferation partially filling and minimally distending fewer than half (<50%) of the acini within a terminal duct lobular unit, with residual visible central lumina.",
+        "cytology": "Small, uniform, round discohesive cells with pale cytoplasm, indistinct cell borders, and occasional intracytoplasmic mucin vacuoles (targetoid inclusions).",
+        "ihcPrompt": "E-cadherin demonstrates crisp membranous loss in the atypical lobular cells while highlighting residual benign ductal/luminal epithelium."
+      },
+      "diagnosis": "Atypical lobular hyperplasia (ALH)",
+      "differentials": [
+        {
+          "entity": "Classic lobular carcinoma in situ (LCIS)",
+          "distinguishingFeatures": "Both share identical discohesive E-cadherin-negative cells, but LCIS fills and markedly distends >=50% of the acini in a TDLU."
+        },
+        {
+          "entity": "Solid low-grade DCIS",
+          "distinguishingFeatures": "Cohesive cells with distinct cell borders, retained membranous E-cadherin, and membranous p120."
+        }
+      ],
+      "criteria": [
+        "Uniform small round discohesive cells with intracytoplasmic lumina",
+        "Involves <50% of acini in an involved TDLU without marked acinar expansion",
+        "Loss of membranous E-cadherin (with cytoplasmic p120 relocation)"
+      ],
+      "signOutPearl": "Notice the residual open lumina and <50% acinar distension within the TDLU — ALH and classic LCIS share the same E-cadherin-negative phenotype, differing strictly by degree of lobular distension.",
+      "references": [
+        {
+          "citation": "Page DL et al. Lobular neoplasia of the breast: higher risk for subsequent invasive cancer predicted by more extensive disease. Hum Pathol. 1991."
+        },
+        {
+          "citation": "Nephron, Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Atypical_lobular_hyperplasia_-_E-cadherin_--_high_mag.jpg"
+        }
+      ]
+    },
+    {
+      "id": "intraductal-007",
+      "category": "intraductal-lobular",
+      "difficulty": "consult",
+      "order": 7,
+      "clinicalStem": "51-year-old woman undergoing core biopsy for a screen-detected fibroglandular asymmetry; no discrete mass identified.",
+      "heSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-007/he-med.webp",
+          "width": 802,
+          "height": 603,
+          "attribution": "Randi Ryan et al., Wikimedia Commons",
+          "license": "CC-BY 4.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_lobular_carcinoma_in_situ.jpg",
+          "power": "medium",
+          "magnificationLabel": "10x"
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-007/he-high.webp",
+          "width": 1200,
+          "height": 904,
+          "attribution": "Difu Wu, Wikimedia Commons",
+          "license": "CC-BY-SA 3.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_in_situ.jpg",
+          "power": "high",
+          "magnificationLabel": "20x"
+        }
+      ],
+      "ihcSlides": [
+        {
+          "url": "/slides/intraductal-lobular/intraductal-007/ihc-ecad.webp",
+          "width": 1200,
+          "height": 886,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_E-cadherin_in_lobular_carcinoma_in_situ.jpg",
+          "stain": "E-cadherin",
+          "interpretation": "Complete loss of membranous E-cadherin throughout the distended solid acini (contrasting with positive internal control ducts)."
+        },
+        {
+          "url": "/slides/intraductal-lobular/intraductal-007/ihc-p120.webp",
+          "width": 1200,
+          "height": 886,
+          "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
+          "license": "CC0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_p120_in_lobular_carcinoma_in_situ.jpg",
+          "stain": "p120",
+          "interpretation": "Aberrant diffuse cytoplasmic p120 catenin staining confirms disruption of the E-cadherin adherens junction complex."
+        }
+      ],
+      "clues": {
+        "architecture": "Expanded terminal duct lobular units in which >=50% of acini are completely filled, distended, and rounded by solid cellular sheets, with pagetoid spread beneath benign ductal epithelium.",
+        "cytology": "Monomorphic discohesive Type A cells with uniform round nuclei, inconspicuous nucleoli, and occasional signet-ring intracytoplasmic mucin vacuoles.",
+        "ihcPrompt": "Order E-cadherin + p120: classic lobular neoplasia shows complete E-cadherin loss paired with cytoplasmic (rather than membranous) p120 accumulation."
+      },
+      "diagnosis": "Classic lobular carcinoma in situ (LCIS)",
+      "differentials": [
+        {
+          "entity": "Solid low-grade DCIS",
+          "distinguishingFeatures": "Cohesive cells with distinct intercellular junctions, strong membranous E-cadherin, and membranous p120."
+        },
+        {
+          "entity": "Pleomorphic LCIS",
+          "distinguishingFeatures": "Large pleomorphic eccentric nuclei (>=4x lymphocyte size), prominent nucleoli, and frequent comedonecrosis; requires complete surgical excision to negative margins."
+        },
+        {
+          "entity": "Atypical lobular hyperplasia (ALH)",
+          "distinguishingFeatures": "Fills and expands <50% of acini in the TDLU."
+        }
+      ],
+      "criteria": [
+        ">=50% of acini in a TDLU completely filled and distended by discohesive cells",
+        "Uniform small round nuclei (classic Type A) or slightly larger Type B cells without marked pleomorphism",
+        "Loss of membranous E-cadherin with aberrant cytoplasmic p120 localization"
+      ],
+      "signOutPearl": "Always use both E-cadherin and p120 when resolving solid ductal vs lobular neoplasia — aberrant E-cadherin staining can rarely occur in lobular lesions, whereas cytoplasmic p120 reliably confirms CDH1 loss.",
+      "references": [
+        {
+          "citation": "WHO Classification of Tumours: Breast Tumours, 5th ed. IARC; 2019."
+        },
+        {
+          "citation": "Mikael Häggström, M.D. / Difu Wu / Randi Ryan et al., Wikimedia Commons.",
+          "url": "https://commons.wikimedia.org/wiki/File:Immunohistochemistry_for_p120_in_lobular_carcinoma_in_situ.jpg"
+        }
+      ]
+    }
+  ]
+}
