@@ -18,10 +18,9 @@ COPY . .
 CMD ["sh", "-c", "npm run typecheck && npm run lint && npm test && npm run test:pipeline && npm run validate:packs -- --require-all && npm run build"]
 
 FROM toolchain AS builder
-# Standalone `app` (docker/nginx.conf) serves at root `/` (`VITE_BASE_PATH=/`).
-# Override VITE_BASE_PATH (e.g. `/bpmate/`) when targeting `builder` for static subpath
-# exports (such as GitHub Pages) or behind a prefix-stripping reverse proxy.
-ARG VITE_BASE_PATH=/
+# Default build targets `/bpmate/` subpath hosting (Tailscale Funnel `--set-path=/bpmate` or GitHub Pages).
+# Override `--build-arg VITE_BASE_PATH=/` when exporting static assets for root-domain hosting (such as Cloudflare Pages).
+ARG VITE_BASE_PATH=/bpmate/
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 COPY . .
 RUN npm run build && node -e " \
@@ -43,7 +42,7 @@ RUN npm run build && node -e " \
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS app
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder /app/dist /usr/share/nginx/html/bpmate
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

@@ -182,14 +182,25 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
 
     for (const expectedSelector of [
       '= /healthz',
+      '= /bpmate',
+      '= /bpmate/index.html',
       '= /index.html',
+      '= /',
+      '= /bpmate/sw.js',
       '= /sw.js',
+      '= /bpmate/registerSW.js',
       '= /registerSW.js',
+      '= /bpmate/manifest.webmanifest',
       '= /manifest.webmanifest',
+      '^~ /bpmate/packs/',
       '^~ /packs/',
+      '^~ /bpmate/slides/',
       '^~ /slides/',
+      '^~ /bpmate/assets/',
       '^~ /assets/',
+      '^~ /bpmate/icons/',
       '^~ /icons/',
+      '^~ /bpmate/',
       '/',
     ]) {
       expect(bySelector.has(expectedSelector)).toBe(true);
@@ -213,45 +224,69 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(healthz).toContain('return 200 "ok\\n";');
     expect(healthz).toContain('add_header Cache-Control "no-store" always;');
 
-    for (const htmlSelector of ['= /index.html', '/']) {
+    const canonicalRedirect = bySelector.get('= /bpmate')!;
+    expect(canonicalRedirect).toContain('return 301 /bpmate/;');
+
+    for (const htmlSelector of ['= /bpmate/index.html', '= /index.html', '=', '^~ /bpmate/', '/'].map(
+      (s) => (s === '=' ? '= /' : s),
+    )) {
       expect(bySelector.get(htmlSelector)!).toContain(
         'add_header Cache-Control "public, max-age=0, must-revalidate";',
       );
     }
+    expect(bySelector.get('= /')!).toContain('root /usr/share/nginx/html/bpmate;');
+    expect(bySelector.get('= /')!).toContain('try_files /index.html =404;');
+    expect(bySelector.get('^~ /bpmate/')!).toContain('root /usr/share/nginx/html;');
+    expect(bySelector.get('^~ /bpmate/')!).toContain('try_files $uri $uri/ /bpmate/index.html;');
+    expect(bySelector.get('/')!).toContain('root /usr/share/nginx/html/bpmate;');
     expect(bySelector.get('/')!).toContain('try_files $uri $uri/ /index.html;');
 
-    for (const noStoreSelector of ['= /sw.js', '= /registerSW.js', '= /manifest.webmanifest']) {
+    for (const prefixedExact of [
+      '= /bpmate/index.html',
+      '= /bpmate/sw.js',
+      '= /bpmate/registerSW.js',
+      '= /bpmate/manifest.webmanifest',
+    ]) {
+      expect(bySelector.get(prefixedExact)!).toContain('root /usr/share/nginx/html;');
+    }
+
+    for (const strippedExact of ['= /index.html', '= /sw.js', '= /registerSW.js', '= /manifest.webmanifest']) {
+      expect(bySelector.get(strippedExact)!).toContain('root /usr/share/nginx/html/bpmate;');
+    }
+
+    for (const noStoreSelector of [
+      '= /bpmate/sw.js',
+      '= /sw.js',
+      '= /bpmate/registerSW.js',
+      '= /registerSW.js',
+      '= /bpmate/manifest.webmanifest',
+      '= /manifest.webmanifest',
+    ]) {
       expect(bySelector.get(noStoreSelector)!).toContain(
         'add_header Cache-Control "no-cache, no-store, must-revalidate";',
       );
     }
+    expect(bySelector.get('= /bpmate/manifest.webmanifest')!).toContain('application/manifest+json');
     expect(bySelector.get('= /manifest.webmanifest')!).toContain('application/manifest+json');
 
-    const packsBlock = bySelector.get('^~ /packs/')!;
-    expect(packsBlock).toContain(
-      'add_header Cache-Control "public, max-age=300, stale-while-revalidate=86400";',
-    );
-    expect(packsBlock).toContain('try_files $uri =404;');
-    expect(packsBlock).not.toContain('index.html');
+    for (const [prefixedSelector, strippedSelector, expectedCache] of [
+      ['^~ /bpmate/packs/', '^~ /packs/', 'public, max-age=300, stale-while-revalidate=86400'],
+      ['^~ /bpmate/slides/', '^~ /slides/', 'public, max-age=31536000, immutable'],
+      ['^~ /bpmate/assets/', '^~ /assets/', 'public, max-age=31536000, immutable'],
+      ['^~ /bpmate/icons/', '^~ /icons/', 'public, max-age=86400'],
+    ] as const) {
+      const prefixedBlock = bySelector.get(prefixedSelector)!;
+      expect(prefixedBlock).toContain('root /usr/share/nginx/html;');
+      expect(prefixedBlock).toContain(`add_header Cache-Control "${expectedCache}";`);
+      expect(prefixedBlock).toContain('try_files $uri =404;');
+      expect(prefixedBlock).not.toContain('index.html');
 
-    const slidesBlock = bySelector.get('^~ /slides/')!;
-    expect(slidesBlock).toContain(
-      'add_header Cache-Control "public, max-age=31536000, immutable";',
-    );
-    expect(slidesBlock).toContain('try_files $uri =404;');
-    expect(slidesBlock).not.toContain('index.html');
-
-    const assetsBlock = bySelector.get('^~ /assets/')!;
-    expect(assetsBlock).toContain(
-      'add_header Cache-Control "public, max-age=31536000, immutable";',
-    );
-    expect(assetsBlock).toContain('try_files $uri =404;');
-    expect(assetsBlock).not.toContain('index.html');
-
-    const iconsBlock = bySelector.get('^~ /icons/')!;
-    expect(iconsBlock).toContain('add_header Cache-Control "public, max-age=86400";');
-    expect(iconsBlock).toContain('try_files $uri =404;');
-    expect(iconsBlock).not.toContain('index.html');
+      const strippedBlock = bySelector.get(strippedSelector)!;
+      expect(strippedBlock).toContain('root /usr/share/nginx/html/bpmate;');
+      expect(strippedBlock).toContain(`add_header Cache-Control "${expectedCache}";`);
+      expect(strippedBlock).toContain('try_files $uri =404;');
+      expect(strippedBlock).not.toContain('index.html');
+    }
   });
 
   it('configures multi-stage Dockerfile with toolchain, dev, test, builder, and unprivileged non-root nginx app stages', () => {
@@ -286,9 +321,9 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
 
     const builder = stages.get('builder')!;
     expect(builder).toContain('FROM toolchain AS builder');
-    expect(builder).toContain('ARG VITE_BASE_PATH=/');
+    expect(builder).toContain('ARG VITE_BASE_PATH=/bpmate/');
     expect(builder).toContain('ENV VITE_BASE_PATH=${VITE_BASE_PATH}');
-    expect(builder).toContain('serves at root');
+    expect(builder).toContain('Tailscale Funnel');
     expect(builder).toContain('npm run build');
     expect(builder).toContain('dist/sw.js');
     expect(builder).toContain('slides/');
@@ -297,7 +332,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     const app = stages.get('app')!;
     expect(app).toContain('FROM nginxinc/nginx-unprivileged:1.27-alpine AS app');
     expect(app).toContain('COPY docker/nginx.conf /etc/nginx/conf.d/default.conf');
-    expect(app).toContain('COPY --from=builder /app/dist /usr/share/nginx/html');
+    expect(app).toContain('COPY --from=builder /app/dist /usr/share/nginx/html/bpmate');
     expect(app).toContain('EXPOSE 8080');
     expect(app).toContain('HEALTHCHECK');
     expect(app).toContain('http://127.0.0.1:8080/healthz');
@@ -313,7 +348,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(appService).not.toContain('profiles:');
     expect(appService).toContain('target: app');
     expect(appService).not.toContain('VITE_BASE_PATH:');
-    expect(appService).toContain('${BPMATE_PORT:-8080}:8080');
+    expect(appService).toContain('${BPMATE_BIND:-127.0.0.1}:${BPMATE_PORT:-8080}:8080');
     expect(appService).toContain('read_only: true');
     expect(appService).toContain('/tmp');
     expect(appService).toContain('/var/cache/nginx');
@@ -335,15 +370,27 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(ciYaml).toContain('docker compose config --quiet');
     expect(ciYaml).toContain('docker compose up -d --build --wait app');
     expect(ciYaml).toContain('/healthz');
+    expect(ciYaml).toContain("'/bpmate'");
+    expect(ciYaml).toContain("'/bpmate/'");
+    expect(ciYaml).toContain('/bpmate/manifest.webmanifest');
+    expect(ciYaml).toContain('/bpmate/sw.js');
+    expect(ciYaml).toContain('/bpmate/packs/mimics.json');
+    expect(ciYaml).toContain('/bpmate/slides/mimics/mimics-001/he-low.webp');
+    expect(ciYaml).toContain('/bpmate/icons/icon-192.png');
+    expect(ciYaml).toContain('/bpmate/deep/route');
+    expect(ciYaml).toContain('/bpmate/packs/nope.json');
+    expect(ciYaml).toContain('/bpmate/slides/nope.webp');
+    expect(ciYaml).toContain('/bpmate/icons/nope.png');
+    expect(ciYaml).toContain('/bpmate/assets/nope.js');
     expect(ciYaml).toContain('/manifest.webmanifest');
     expect(ciYaml).toContain('/sw.js');
     expect(ciYaml).toContain('/packs/mimics.json');
-    expect(ciYaml).toContain('/slides/');
+    expect(ciYaml).toContain('/slides/mimics/mimics-001/he-low.webp');
     expect(ciYaml).toContain('/icons/icon-192.png');
-    expect(ciYaml).toContain('/packs/does-not-exist.json');
-    expect(ciYaml).toContain('/slides/does-not-exist.webp');
+    expect(ciYaml).toContain('/packs/nope.json');
+    expect(ciYaml).toContain('/slides/nope.webp');
     expect(ciYaml).toContain('/icons/nope.png');
-    expect(ciYaml).toContain('/icons/');
+    expect(ciYaml).toContain('/assets/nope.js');
     expect(ciYaml).toContain('nosniff');
     expect(ciYaml).toContain('docker compose down -v');
   });

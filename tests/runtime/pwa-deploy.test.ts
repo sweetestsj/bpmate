@@ -21,7 +21,7 @@ import {
   type CacheStorageLike,
   type FetchResponseLike,
 } from '../../src/storage';
-import { normalizeBasePath } from '../../vite.config';
+import { DEFAULT_BASE_PATH, normalizeBasePath } from '../../vite.config';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const VITE_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'vite');
@@ -144,14 +144,19 @@ function evaluateGeneratedSw(swSource: string): EvaluatedSw {
   };
 }
 
-function buildProductionApp(basePath: string, outDir: string): void {
+function buildProductionApp(basePath: string | undefined, outDir: string): void {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NODE_ENV: 'production',
+  };
+  if (basePath === undefined) {
+    delete env.VITE_BASE_PATH;
+  } else {
+    env.VITE_BASE_PATH = basePath;
+  }
   execFileSync(VITE_BIN, ['build', '--outDir', outDir, '--logLevel', 'silent'], {
     cwd: REPO_ROOT,
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      VITE_BASE_PATH: basePath,
-    },
+    env,
     stdio: 'pipe',
   });
 }
@@ -196,10 +201,12 @@ function collectWebpFiles(dir: string, rootDir: string): string[] {
 }
 
 describe('Tier 3 real-runtime verification: production PWA builds, subpath deploy & offline caching', () => {
-  it('normalizes VITE_BASE_PATH consistently and fails closed on traversal, schemes, queries, hashes, and backslashes', () => {
-    expect(normalizeBasePath(undefined)).toBe('/');
-    expect(normalizeBasePath('')).toBe('/');
-    expect(normalizeBasePath('   ')).toBe('/');
+  it('normalizes VITE_BASE_PATH consistently (defaulting to /bpmate/) and fails closed on traversal, schemes, queries, hashes, and backslashes', () => {
+    expect(DEFAULT_BASE_PATH).toBe('/bpmate/');
+    expect(normalizeBasePath(undefined)).toBe('/bpmate/');
+    expect(normalizeBasePath('')).toBe('/bpmate/');
+    expect(normalizeBasePath('   ')).toBe('/bpmate/');
+    expect(normalizeBasePath(null as unknown as string)).toBe('/bpmate/');
     expect(normalizeBasePath('/')).toBe('/');
     expect(normalizeBasePath('///')).toBe('/');
     expect(normalizeBasePath('./')).toBe('/');
@@ -214,28 +221,30 @@ describe('Tier 3 real-runtime verification: production PWA builds, subpath deplo
     expect(normalizeBasePath('//org/bpmate///')).toBe('/org/bpmate/');
     expect(normalizeBasePath('./org/./bpmate/')).toBe('/org/bpmate/');
 
-    // Fail-closed cases must safely fall back to '/'
-    expect(normalizeBasePath('../')).toBe('/');
-    expect(normalizeBasePath('..')).toBe('/');
-    expect(normalizeBasePath('../bpmate/')).toBe('/');
-    expect(normalizeBasePath('bpmate/../evil')).toBe('/');
-    expect(normalizeBasePath('%2e%2e/bpmate/')).toBe('/');
-    expect(normalizeBasePath('https://evil.com/bpmate/')).toBe('/');
-    expect(normalizeBasePath('javascript:alert(1)')).toBe('/');
-    expect(normalizeBasePath('bpmate?v=1')).toBe('/');
-    expect(normalizeBasePath('bpmate#frag')).toBe('/');
-    expect(normalizeBasePath('\\bpmate')).toBe('/');
-    expect(normalizeBasePath('bpmate\\sub')).toBe('/');
+    // Fail-closed cases must safely fall back to DEFAULT_BASE_PATH ('/bpmate/')
+    expect(normalizeBasePath('../')).toBe('/bpmate/');
+    expect(normalizeBasePath('..')).toBe('/bpmate/');
+    expect(normalizeBasePath('../bpmate/')).toBe('/bpmate/');
+    expect(normalizeBasePath('bpmate/../evil')).toBe('/bpmate/');
+    expect(normalizeBasePath('%2e%2e/bpmate/')).toBe('/bpmate/');
+    expect(normalizeBasePath('https://evil.com/bpmate/')).toBe('/bpmate/');
+    expect(normalizeBasePath('javascript:alert(1)')).toBe('/bpmate/');
+    expect(normalizeBasePath('bpmate?v=1')).toBe('/bpmate/');
+    expect(normalizeBasePath('bpmate#frag')).toBe('/bpmate/');
+    expect(normalizeBasePath('\\bpmate')).toBe('/bpmate/');
+    expect(normalizeBasePath('bpmate\\sub')).toBe('/bpmate/');
+    expect(normalizeBasePath('bp mate')).toBe('/bpmate/');
+    expect(normalizeBasePath('bpmate\0')).toBe('/bpmate/');
   });
 
   it(
-    'builds root (/) and subpath (/bpmate/) production PWA bundles with valid manifests, icons, SW routes, and all 6 packs / 141 slides',
+    'builds default subpath (/bpmate/) and explicit root (/) production PWA bundles with valid manifests, icons, SW routes, and all 6 packs / 141 slides',
     () => {
       const rootOut = makeTempDir('bpmate-dist-root-');
       const subpathOut = makeTempDir('bpmate-dist-subpath-');
 
       buildProductionApp('/', rootOut);
-      buildProductionApp('/bpmate/', subpathOut);
+      buildProductionApp(undefined, subpathOut);
 
       const variants: Array<{
         basePath: string;

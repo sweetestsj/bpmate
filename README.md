@@ -27,7 +27,7 @@ All **6 categories** (**43 cases** and **141 open-access WebP slides**) carry ve
 
 ```bash
 npm install
-npm run dev                               # Start Vite dev server at /
+npm run dev                               # Start Vite dev server at /bpmate/
 ```
 
 ### Verification & Builds
@@ -38,8 +38,8 @@ npm run lint                              # ESLint across src/, tests/, and scri
 npm test                                  # Tier 1 (unit) + Tier 2 (integration) + Tier 3 (runtime)
 npm run test:pipeline                     # Python unittest suite for scripts/pipeline/
 npm run validate:packs -- --require-all   # Validate all 6 packs, licenses, spoilers, & 141 WebPs
-npm run build                             # Production PWA bundle at root base (/)
-VITE_BASE_PATH=/bpmate/ npm run build     # Production PWA bundle at subpath (/bpmate/)
+npm run build                             # Production PWA bundle at default subpath (/bpmate/)
+VITE_BASE_PATH=/ npm run build            # Production PWA bundle at root base (/)
 npm run preview                           # Preview production dist/ bundle locally
 ```
 
@@ -47,7 +47,7 @@ npm run preview                           # Preview production dist/ bundle loca
 
 ## Static PWA Deployment
 
-BPMate produces a fully static `dist/` bundle that deploys cleanly at both root (`/`) and subpath (`/bpmate/`) origins:
+BPMate produces a fully static `dist/` bundle that defaults to subpath `/bpmate/` and also deploys cleanly at root (`/`) origins:
 
 ### GitHub Pages (`.github/workflows/deploy.yml`)
 - Triggers automatically on pushes to `main` (and via manual `workflow_dispatch`).
@@ -56,21 +56,21 @@ BPMate produces a fully static `dist/` bundle that deploys cleanly at both root 
 - In repository **Settings → Pages**, ensure **Source** is set to **GitHub Actions**.
 
 ### Cloudflare Pages / Root Static Hosts (`public/_headers`)
-- **Build command**: `npm run build` (defaults `VITE_BASE_PATH` to `/`)
+- **Build command**: `VITE_BASE_PATH=/ npm run build` (overrides the `/bpmate/` default to root `/`)
 - **Build output directory**: `dist`
 - `public/_headers` configures 1-year `immutable` caching for `/slides/*` and `/assets/*`, `no-cache` for `/sw.js`, `/registerSW.js`, and `/manifest.webmanifest`, `stale-while-revalidate` for `/packs/*`, and baseline security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 ## Docker & Docker Compose Workflow
 
-BPMate includes a multi-stage [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml), and [`docker/nginx.conf`](docker/nginx.conf) for reproducible local hosting, Vite HMR development, and containerized full-suite testing:
+BPMate includes a multi-stage [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml), and [`docker/nginx.conf`](docker/nginx.conf) for reproducible subpath-native hosting, Vite HMR development, and containerized full-suite testing:
 
 ```bash
-# Production static PWA via unprivileged Nginx (http://localhost:8080, override with BPMATE_PORT)
+# Production static PWA via unprivileged Nginx (http://127.0.0.1:8080/bpmate/, override with BPMATE_BIND/BPMATE_PORT)
 docker compose up app
 # Or detached with healthcheck wait (/healthz):
 docker compose up -d --build --wait app
 
-# Vite HMR development server (http://localhost:5173, override with BPMATE_DEV_PORT)
+# Vite HMR development server (http://localhost:5173/bpmate/, override with BPMATE_DEV_PORT)
 docker compose --profile dev up dev
 
 # Full verification suite in Node 22 + Python/Pillow (typecheck, lint, test, test:pipeline, validate:packs, build)
@@ -80,8 +80,38 @@ docker compose run --rm test
 docker compose down -v
 ```
 
-- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, SPA fallback on app routes, and strict `404` responses for missing `/packs/*`, `/slides/*`, `/assets/*`, and `/icons/*` files.
-- The `app` Nginx container serves exclusively at root `/` (`VITE_BASE_PATH=/`). To export static assets for a subpath host (such as GitHub Pages at `/bpmate/`) or a prefix-stripping reverse proxy, target the `builder` stage directly: `docker build --target builder --build-arg VITE_BASE_PATH=/bpmate/ -t bpmate-subpath .`.
+- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, loopback host binding (`127.0.0.1` by default; set `BPMATE_BIND=0.0.0.0` for direct LAN access), `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, dual-path routing supporting **both** prefix-preserved `/bpmate/...` requests and prefix-stripped `/...` reverse-proxy requests, SPA fallback on app routes, and strict `404` responses for missing `/bpmate/packs/*`, `/packs/*`, `/bpmate/slides/*`, `/slides/*`, `/bpmate/assets/*`, `/assets/*`, `/bpmate/icons/*`, and `/icons/*` files.
+- The `builder` stage defaults to `ARG VITE_BASE_PATH=/bpmate/`. To export static assets for a root-domain static host (such as Cloudflare Pages at `/`), target `builder` with `VITE_BASE_PATH=/`: `docker build --target builder --build-arg VITE_BASE_PATH=/ -t bpmate-root .`.
+
+## Mac mini / Self-Host with Docker Compose + Tailscale Funnel (`/bpmate/`)
+
+When Tailscale Funnel's 3 public ports (`443`, `8443`, `10000`) and root path (`/`) are already serving another app on your Mac mini, BPMate shares the existing Funnel listener cleanly under `/bpmate/`:
+
+```bash
+# 1. Clone BPMate on your Mac mini
+mkdir -p ~/projects
+git clone https://github.com/sweetestsj/bpmate.git ~/projects/bpmate
+cd ~/projects/bpmate
+
+# 2. Build and start the container (bound safely to 127.0.0.1:8080)
+docker compose up -d --build --wait app
+# If port 8080 is already busy on your host, pick another local port:
+# BPMATE_PORT=8081 docker compose up -d --build --wait app
+
+# 3. Verify local health and subpath serving
+curl -fsS http://127.0.0.1:8080/healthz
+curl -I http://127.0.0.1:8080/bpmate/
+
+# 4. Expose BPMate under /bpmate via Tailscale Funnel (leaves existing root / and other paths intact)
+tailscale funnel --bg --https=443 --set-path=/bpmate http://127.0.0.1:8080/bpmate
+# Alternatives if you prefer another Funnel port or used a custom BPMATE_PORT:
+# tailscale funnel --bg --https=8443 --set-path=/bpmate http://127.0.0.1:8080/bpmate
+# tailscale funnel --bg --https=10000 --set-path=/bpmate http://127.0.0.1:8080/bpmate
+# Strip-prefix form (`... --set-path=/bpmate 8080`) is also supported by docker/nginx.conf.
+
+# 5. Confirm active Funnel routes and open https://<your-node>.<your-tailnet>.ts.net/bpmate/
+tailscale funnel status
+```
 
 ## Documentation
 
