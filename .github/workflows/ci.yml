@@ -145,7 +145,93 @@ jobs:
               contentType: 'text/plain',
               bodyExact: 'ok\n',
             });
-            const indexHtml = await verify('/', 200, {
+
+            // 1. Prefix-preserved subpath routes (/bpmate/...)
+            await verify('/bpmate', 301, {
+              redirect: 'manual',
+              location: '/bpmate/',
+            });
+            const prefixedHtml = await verify('/bpmate/', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            assert.ok(
+              prefixedHtml.includes('href="/bpmate/manifest.webmanifest"'),
+              '/bpmate/ manifest link',
+            );
+            assert.ok(
+              prefixedHtml.includes('src="/bpmate/registerSW.js"'),
+              '/bpmate/ registerSW script',
+            );
+            await verify('/bpmate/index.html', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            await verify('/bpmate/manifest.webmanifest', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/manifest+json',
+              bodyContains: '"start_url":"/bpmate/"',
+            });
+            await verify('/bpmate/sw.js', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/javascript',
+            });
+            await verify('/bpmate/registerSW.js', 200, {
+              cacheControl: 'no-cache, no-store, must-revalidate',
+              contentType: 'application/javascript',
+            });
+            await verify('/bpmate/packs/mimics.json', 200, {
+              cacheControl: 'public, max-age=300, stale-while-revalidate=86400',
+              contentType: 'application/json',
+            });
+            await verify('/bpmate/slides/mimics/mimics-001/he-low.webp', 200, {
+              cacheControl: 'public, max-age=31536000, immutable',
+              contentType: 'image/webp',
+            });
+            const assetMatch = prefixedHtml.match(/\/bpmate\/assets\/index-[^"']+\.js/);
+            assert.ok(assetMatch, 'hashed /bpmate/assets/index-*.js bundle referenced in /bpmate/');
+            await verify(assetMatch[0], 200, {
+              cacheControl: 'public, max-age=31536000, immutable',
+              contentType: 'application/javascript',
+            });
+            await verify('/bpmate/icons/icon-192.png', 200, {
+              cacheControl: 'public, max-age=86400',
+              contentType: 'image/png',
+            });
+            await verify('/bpmate/deep/route', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            await verify('/bpmate/packs', 301, {
+              redirect: 'manual',
+              location: '/bpmate/packs/',
+            });
+            await verify('/bpmate/packs/nope.json', 404, {
+              cacheControl: null,
+            });
+            await verify('/bpmate/slides/nope.webp', 404, {
+              cacheControl: null,
+            });
+            await verify('/bpmate/icons/nope.png', 404, {
+              cacheControl: null,
+            });
+            await verify('/bpmate/assets/nope.js', 404, {
+              cacheControl: null,
+            });
+            await verify('/bpmate/icons/', 404, {
+              cacheControl: null,
+            });
+
+            // 2. Prefix-stripped routes (/...) for reverse proxies like `tailscale funnel --set-path=/bpmate 8080`
+            await verify('/', 200, {
+              cacheControl: 'public, max-age=0, must-revalidate',
+              contentType: 'text/html',
+              bodyContains: '<div id="root"></div>',
+            });
+            await verify('/index.html', 200, {
               cacheControl: 'public, max-age=0, must-revalidate',
               contentType: 'text/html',
               bodyContains: '<div id="root"></div>',
@@ -153,6 +239,7 @@ jobs:
             await verify('/manifest.webmanifest', 200, {
               cacheControl: 'no-cache, no-store, must-revalidate',
               contentType: 'application/manifest+json',
+              bodyContains: '"start_url":"/bpmate/"',
             });
             await verify('/sw.js', 200, {
               cacheControl: 'no-cache, no-store, must-revalidate',
@@ -170,9 +257,8 @@ jobs:
               cacheControl: 'public, max-age=31536000, immutable',
               contentType: 'image/webp',
             });
-            const assetMatch = indexHtml.match(/\/assets\/index-[^"']+\.js/);
-            assert.ok(assetMatch, 'hashed JS bundle referenced in /');
-            await verify(assetMatch[0], 200, {
+            const strippedAssetPath = assetMatch[0].replace(/^\/bpmate/, '');
+            await verify(strippedAssetPath, 200, {
               cacheControl: 'public, max-age=31536000, immutable',
               contentType: 'application/javascript',
             });
@@ -180,7 +266,7 @@ jobs:
               cacheControl: 'public, max-age=86400',
               contentType: 'image/png',
             });
-            await verify('/some/route', 200, {
+            await verify('/deep/route', 200, {
               cacheControl: 'public, max-age=0, must-revalidate',
               contentType: 'text/html',
               bodyContains: '<div id="root"></div>',
@@ -189,19 +275,22 @@ jobs:
               redirect: 'manual',
               location: '/packs/',
             });
-            await verify('/packs/does-not-exist.json', 404, {
+            await verify('/packs/nope.json', 404, {
               cacheControl: null,
             });
-            await verify('/slides/does-not-exist.webp', 404, {
+            await verify('/slides/nope.webp', 404, {
               cacheControl: null,
             });
             await verify('/icons/nope.png', 404, {
               cacheControl: null,
             });
+            await verify('/assets/nope.js', 404, {
+              cacheControl: null,
+            });
             await verify('/icons/', 404, {
               cacheControl: null,
             });
-            console.log('Docker Compose smoke checks passed!');
+            console.log('Docker Compose dual-path smoke checks passed!');
           })().catch((err) => {
             console.error(err);
             process.exit(1);

@@ -4,13 +4,15 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+export const DEFAULT_BASE_PATH = '/bpmate/';
+
 export function normalizeBasePath(rawBase?: string): string {
-  const trimmed = rawBase?.trim() ?? '';
+  const trimmed = typeof rawBase === 'string' ? rawBase.trim() : '';
   if (!trimmed) {
-    return '/';
+    return DEFAULT_BASE_PATH;
   }
 
-  // Fail closed to '/' on URL schemes/colons, queries, hashes, backslashes, or internal whitespace
+  // Fail closed to DEFAULT_BASE_PATH on URL schemes/colons, queries, hashes, backslashes, or internal whitespace
   if (
     trimmed.includes('://') ||
     trimmed.includes(':') ||
@@ -19,7 +21,7 @@ export function normalizeBasePath(rawBase?: string): string {
     trimmed.includes('\\') ||
     /[\s\0]/.test(trimmed)
   ) {
-    return '/';
+    return DEFAULT_BASE_PATH;
   }
 
   const rawSegments = trimmed.split('/').filter((segment) => segment.length > 0);
@@ -35,7 +37,7 @@ export function normalizeBasePath(rawBase?: string): string {
       lower.includes('%2f') ||
       lower.includes('%5c')
     ) {
-      return '/';
+      return DEFAULT_BASE_PATH;
     }
     cleanSegments.push(segment);
   }
