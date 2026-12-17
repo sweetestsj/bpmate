@@ -8,7 +8,7 @@ on:
 
 jobs:
   verify:
-    name: Typecheck, Lint, Test & Build
+    name: Typecheck, Lint, Test, Validate & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -21,8 +21,16 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Node dependencies
         run: npm ci
+
+      - name: Install Python pipeline dependencies
+        run: python3 -m pip install --no-cache-dir -r scripts/pipeline/requirements.txt
 
       - name: Typecheck
         run: npm run typecheck
@@ -32,6 +40,12 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Pipeline Tests
+        run: npm run test:pipeline
+
+      - name: Validate Packs
+        run: npm run validate:packs
 
       - name: Build
         run: npm run build

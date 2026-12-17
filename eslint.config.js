@@ -30,6 +30,22 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.node,
+        ...globals.es2022,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
     files: ['src/core/**/*.ts'],
     languageOptions: {
       ecmaVersion: 2022,
