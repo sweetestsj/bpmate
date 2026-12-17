@@ -268,9 +268,12 @@ def parse_pmc_cloud_metadata(payload_text: Any) -> dict[str, Any] | None:
 
 
 _THIRD_PARTY_CC_CLAUSE_RE = re.compile(
-    r"If material is not included in the article[’']s Creative Commons licen[cs]e[^.]*?"
-    r"obtain permission directly from the copyright holder\.",
-    re.IGNORECASE | re.DOTALL,
+    r"(?:The images or other third party material in this article are included in the article[’']s "
+    r"Creative Commons licen[cs]e,\s*unless indicated otherwise in a credit line to the material\.\s*)?"
+    r"If material is not included in the article[’']s Creative Commons licen[cs]e and your intended use is "
+    r"not permitted by statutory regulation or exceeds the permitted use,\s*you will need to obtain permission "
+    r"directly from the copyright holder\.",
+    re.IGNORECASE,
 )
 
 
@@ -418,6 +421,8 @@ def parse_pmc_jats_xml(
             fig_id = fig.attrib.get("id", "").strip()
             fig_label = _itertext_clean(fig.find("label"))
             caption = strip_html_tags(_itertext_clean(fig.find("caption")))
+            if has_forbidden_license_terms(caption):
+                continue
             caption_hints = parse_caption(caption)
 
             for graphic in fig.iter():

@@ -67,6 +67,11 @@ describe('Tier 3 real-runtime: validate-packs CLI & Python split+optimize round-
           referencedSlideUrls.add(s.url);
           expect(hasDiagnosisSpoiler(s.attribution, c.diagnosis)).toBe(false);
         }
+        for (const ihc of c.ihcSlides) {
+          expect(ihc.stain).not.toMatch(
+            /(?:1\+|2\+|3\+|amplified|non-amplified|positive|negative|loss)/i,
+          );
+        }
       }
     }
 

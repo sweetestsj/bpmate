@@ -773,6 +773,26 @@ class TestPmcParser(unittest.TestCase):
         )
         self.assertEqual(parse_pmc_jats_xml(bad_springer), [])
 
+        # Adversarial bypass: restricted terms embedded inside the third-party disclaimer MUST fail closed
+        injected_nc = springer_jats.replace(
+            "If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder.",
+            "If material is not included in the article's Creative Commons licence, CC-BY-NC non-commercial use only, obtain permission directly from the copyright holder.",
+        )
+        self.assertEqual(parse_pmc_jats_xml(injected_nc), [])
+
+        injected_all_rights = springer_jats.replace(
+            "If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder.",
+            "If material is not included in the article's Creative Commons licence (for example, CC-BY-NC or All Rights Reserved third-party figures), obtain permission directly from the copyright holder.",
+        )
+        self.assertEqual(parse_pmc_jats_xml(injected_all_rights), [])
+
+        # Restrictive figure-level caption fails closed even on an open-access article
+        restricted_fig = springer_jats.replace(
+            "HER2 1+ IHC.",
+            "HER2 1+ IHC. Reproduced with permission; All Rights Reserved.",
+        )
+        self.assertEqual(parse_pmc_jats_xml(restricted_fig), [])
+
     def test_extract_safe_pmc_images_blocks_traversal_and_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

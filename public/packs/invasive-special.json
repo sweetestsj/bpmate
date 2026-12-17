@@ -34,16 +34,6 @@
       ],
       "ihcSlides": [
         {
-          "url": "/slides/invasive-special/invasive-001/ihc-ki67.webp",
-          "width": 887,
-          "height": 709,
-          "attribution": "Sandi Shen et al., Wikimedia Commons",
-          "license": "CC-BY 3.0",
-          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Positive_immunohistochemistry_of_KI-67_in_invasive_breast_cancer.jpg",
-          "stain": "Ki-67",
-          "interpretation": "Elevated nuclear Ki-67 proliferation index across infiltrating carcinoma nests."
-        },
-        {
           "url": "/slides/invasive-special/invasive-001/ihc-her2.webp",
           "width": 1200,
           "height": 900,
@@ -217,16 +207,6 @@
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chromogenic_immunohistochemistry_for_p120_in_invasive_lobular_carcinoma.jpg",
           "stain": "p120",
           "interpretation": "Diffuse cytoplasmic p120 catenin localization confirms loss of the E-cadherin adherens complex."
-        },
-        {
-          "url": "/slides/invasive-special/invasive-003/ihc-er.webp",
-          "width": 1200,
-          "height": 1107,
-          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
-          "license": "CC-BY 2.0",
-          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Invasive_Lobular_Carcinoma,_Estrogen_Receptor_(42352322550).jpg",
-          "stain": "ER",
-          "interpretation": "Diffuse strong nuclear estrogen receptor positivity across the discohesive infiltrating cells."
         }
       ],
       "clues": {

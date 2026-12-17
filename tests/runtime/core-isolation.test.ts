@@ -1,9 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as core from '../../src/core';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+const VITE_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'vite');
 const CORE_DIR = path.join(REPO_ROOT, 'src', 'core');
 
 const FORBIDDEN_GLOBALS_PATTERN =
@@ -130,15 +133,42 @@ describe('Tier 3 real-runtime verification: core isolation & PWA build config', 
     }
   });
 
-  it('verifies vite.config.ts defines offline PWA manifest and pack/slide runtime caching', () => {
-    const viteConfig = fs.readFileSync(path.join(REPO_ROOT, 'vite.config.ts'), 'utf8');
-    expect(viteConfig).toContain("name: 'BPMate'");
-    expect(viteConfig).toContain("theme_color: '#121316'");
-    expect(viteConfig).toContain("background_color: '#121316'");
-    expect(viteConfig).toContain("display: 'standalone'");
-    expect(viteConfig).toContain('StaleWhileRevalidate');
-    expect(viteConfig).toContain('CacheFirst');
-    expect(viteConfig).toContain('packs');
-    expect(viteConfig).toContain('slides');
-  });
+  it(
+    'verifies vite.config.ts and real VitePWA build produce app-shell-only precaching excluding slides/ and packs/',
+    async () => {
+      const viteConfig = fs.readFileSync(path.join(REPO_ROOT, 'vite.config.ts'), 'utf8');
+      expect(viteConfig).toContain("name: 'BPMate'");
+      expect(viteConfig).toContain("theme_color: '#121316'");
+      expect(viteConfig).toContain("background_color: '#121316'");
+      expect(viteConfig).toContain("display: 'standalone'");
+      expect(viteConfig).toContain('StaleWhileRevalidate');
+      expect(viteConfig).toContain('CacheFirst');
+      expect(viteConfig).toContain('packs');
+      expect(viteConfig).toContain('slides');
+      expect(viteConfig).toMatch(
+        /globIgnores:\s*\[\s*['"]slides\/\*\*['"]\s*,\s*['"]packs\/\*\*['"]\s*\]/,
+      );
+      expect(viteConfig).not.toMatch(/globPatterns:\s*\[[^\]]*\bwebp\b/);
+
+      const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'bpmate-sw-build-'));
+      try {
+        execFileSync(VITE_BIN, ['build', '--outDir', tmpOut, '--logLevel', 'silent'], {
+          cwd: REPO_ROOT,
+          env: { ...process.env, NODE_ENV: 'production' },
+          stdio: 'pipe',
+        });
+        const swSource = fs.readFileSync(path.join(tmpOut, 'sw.js'), 'utf8');
+        const precacheUrls = [...swSource.matchAll(/url:\s*["']([^"']+)["']/g)].map((m) => m[1]!);
+        expect(precacheUrls.length).toBeGreaterThan(0);
+        expect(precacheUrls.length).toBeLessThan(30);
+        expect(precacheUrls.some((u) => u.includes('slides/'))).toBe(false);
+        expect(precacheUrls.some((u) => u.includes('packs/'))).toBe(false);
+        expect(swSource).toContain('bpmate-packs-v1');
+        expect(swSource).toContain('bpmate-slides-v1');
+      } finally {
+        fs.rmSync(tmpOut, { recursive: true, force: true });
+      }
+    },
+    20_000,
+  );
 });

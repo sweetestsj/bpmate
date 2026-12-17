@@ -40,16 +40,16 @@
           "attribution": "Marvin 101, Wikimedia Commons",
           "license": "CC-BY-SA 4.0",
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her2neu_3%2Bstaining.jpg",
-          "stain": "HER2 (IHC 3+)",
+          "stain": "HER2 IHC",
           "interpretation": "Circumferential, complete, intense ('chicken-wire') membranous reactivity in >10% of invasive tumor cells (ASCO/CAP score 3+ positive)."
         },
         {
           "url": "/slides/biomarkers-other/bio-001/ihc-her2-ihc002.webp",
           "width": 1200,
           "height": 900,
-          "attribution": "GenomeMe Lab Inc., Wikimedia Commons",
+          "attribution": "IHCantibody, Wikimedia Commons",
           "license": "CC-BY 4.0",
-          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her_2_staining_on_patient_breast_cancer_tissue_identified_as_stage_3.jpg",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Her2_staining_on_breast_cancer_tissue_using_antibody_clone_IHC002.jpg",
           "stain": "HER2 (Clone IHC002)",
           "interpretation": "Strong, complete basolateral/circumferential membranous HER2 staining restricted to infiltrating carcinoma nests."
         },
@@ -60,7 +60,7 @@
           "attribution": "Manuel Medina Pérez, Wikimedia Commons",
           "license": "CC0",
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hibridaci%C3%B3n_in_situ_fluorescente_del_Gen_Her2_(FISH_del_Gen_Her2;_06)_(amplificado)_(mama).jpg",
-          "stain": "HER2 FISH (Amplified)",
+          "stain": "HER2 FISH",
           "interpretation": "Dual-probe FISH showing abundant clustered red ERBB2 signals far exceeding green CEP17 centromeric signals (HER2/CEP17 >= 2.0)."
         }
       ],
@@ -105,11 +105,11 @@
       "heSlides": [
         {
           "url": "/slides/biomarkers-other/bio-002/he-high.webp",
-          "width": 1200,
-          "height": 898,
+          "width": 835,
+          "height": 639,
           "attribution": "Mikael Häggström, M.D., Wikimedia Commons",
           "license": "CC0",
-          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_intermediate_magnification.jpg",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma_with_tubular_features.jpg",
           "power": "high",
           "magnificationLabel": "20x"
         }
@@ -122,8 +122,8 @@
           "attribution": "Itayba, Wikimedia Commons",
           "license": "CC-BY-SA 3.0",
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:HER2(2).jpg",
-          "stain": "HER2 (IHC 1+/2+)",
-          "interpretation": "Faint-to-weak, incomplete/barely perceptible membranous staining across >10% of invasive cells without circumferential chicken-wire intensity."
+          "stain": "HER2 IHC",
+          "interpretation": "Faint-to-weak, incomplete/barely perceptible membranous staining across >10% of invasive cells without circumferential chicken-wire intensity (IHC 1+/2+)."
         },
         {
           "url": "/slides/biomarkers-other/bio-002/ihc-her2-fish-neg.webp",
@@ -132,7 +132,7 @@
           "attribution": "Manuel Medina Pérez, Wikimedia Commons",
           "license": "CC0",
           "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hibridaci%C3%B3n_in_situ_del_gen_Her2_(no_amplificado).jpg",
-          "stain": "HER2 FISH (Non-amplified)",
+          "stain": "HER2 FISH",
           "interpretation": "Dual-probe FISH showing normal non-amplified 1:1 ratio of red ERBB2 and green CEP17 signals (2 red / 2 green per nucleus)."
         }
       ],
@@ -177,10 +177,10 @@
         {
           "url": "/slides/biomarkers-other/bio-003/he-med.webp",
           "width": 1200,
-          "height": 800,
-          "attribution": "Nephron, Wikimedia Commons",
-          "license": "CC-BY-SA 3.0",
-          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobular_carcinoma_-_intermed_mag.jpg",
+          "height": 900,
+          "attribution": "Ed Uthman, M.D., Wikimedia Commons",
+          "license": "CC-BY 2.0",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Classic_Invasive_Lobular_Carcinoma_of_the_Breast_(6813147194).jpg",
           "power": "medium",
           "magnificationLabel": "10x"
         }
