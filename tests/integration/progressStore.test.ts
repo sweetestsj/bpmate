@@ -1061,4 +1061,176 @@ describe('Tier 2 integration: ProgressStore (fake-indexeddb + anti-flash + sync 
     expect(store.getState()).toEqual(createInitialProgressState());
     store.dispose();
   });
+
+  it('QA re-verify #1: two staggered pre-hydration recordOutcome writes preserve prior IDB cases and settings', async () => {
+    const idb = new IDBFactory();
+    await seedRawIdbRecord(idb, PROGRESS_RECORD_KEY, {
+      schemaVersion: 1,
+      cases: {
+        'prior-case': {
+          caseId: 'prior-case',
+          status: 'review-again',
+          maxLadderStep: 2,
+          usedIhc: false,
+          updatedAt: 100,
+        },
+      },
+      settings: {
+        difficultyFilter: 'consult',
+        activeCategory: 'papillary',
+      },
+    });
+
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+
+    const p1 = store.recordOutcome({
+      caseId: 'c1',
+      status: 'nailed-it',
+      maxLadderStep: 1,
+      usedIhc: false,
+      updatedAt: 500,
+    });
+    await Promise.resolve(); // p1 enters readRawFromDb()
+    const p2 = store.recordOutcome({
+      caseId: 'c2',
+      status: 'needed-hints',
+      maxLadderStep: 2,
+      usedIhc: true,
+      updatedAt: 600,
+    });
+
+    await Promise.all([p1, p2]);
+    const hydrated = await store.hydrate();
+
+    expect(Object.keys(hydrated.cases).sort()).toEqual(['c1', 'c2', 'prior-case']);
+    expect(hydrated.settings).toEqual({
+      difficultyFilter: 'consult',
+      activeCategory: 'papillary',
+    });
+
+    const persisted = (await readRawIdbRecord(idb, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(Object.keys(persisted.cases).sort()).toEqual(['c1', 'c2', 'prior-case']);
+    expect(persisted.settings).toEqual({
+      difficultyFilter: 'consult',
+      activeCategory: 'papillary',
+    });
+
+    store.dispose();
+  });
+
+  it('QA re-verify #2: hydrate() draining prior writes does not resurrect deleted IDB cases when replace queues mid-drain', async () => {
+    const idb = new IDBFactory();
+    await seedRawIdbRecord(idb, PROGRESS_RECORD_KEY, {
+      schemaVersion: 1,
+      cases: {
+        'old-case': {
+          caseId: 'old-case',
+          status: 'review-again',
+          maxLadderStep: 4,
+          usedIhc: true,
+          updatedAt: 100,
+        },
+      },
+      settings: {
+        difficultyFilter: 'consult',
+        activeCategory: 'papillary',
+      },
+    });
+
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+
+    const p1 = store.recordOutcome({
+      caseId: 'c1',
+      status: 'nailed-it',
+      maxLadderStep: 1,
+      usedIhc: false,
+      updatedAt: 500,
+    });
+    const pHyd = store.hydrate();
+    await Promise.resolve(); // p1 enters readRawFromDb(), pHyd is draining writeChain
+    const pReplace = store.importBackupJson(
+      JSON.stringify(createInitialProgressState()),
+      { mode: 'replace' },
+    );
+
+    await Promise.all([p1, pHyd, pReplace]);
+
+    expect(store.isHydrated()).toBe(true);
+    expect(store.getState().cases).toEqual({});
+
+    const persisted = (await readRawIdbRecord(idb, PROGRESS_RECORD_KEY)) as ProgressState;
+    expect(persisted.cases).toEqual({});
+
+    store.dispose();
+  });
+
+  it('QA re-verify #3: peer replace preserves aligned syncEpoch so subsequent updates from newly opened tab apply cleanly', async () => {
+    const hub = createInProcessBroadcastHub();
+
+    const tabA = createProgressStore({
+      indexedDB: null,
+      instanceId: 'tab-a',
+      createBroadcastChannel: (name) => hub.createChannel(name),
+    });
+    await tabA.hydrate();
+
+    const backup1 = JSON.stringify({
+      schemaVersion: 1,
+      cases: {
+        'c-from-a': {
+          caseId: 'c-from-a',
+          status: 'nailed-it',
+          maxLadderStep: 0,
+          usedIhc: false,
+          updatedAt: 100,
+        },
+      },
+      settings: { difficultyFilter: 'all', activeCategory: 'mimics' },
+    });
+    await tabA.importBackupJson(backup1, { mode: 'replace' }); // tabA.syncEpoch = 1
+
+    const tabC = createProgressStore({
+      indexedDB: null,
+      instanceId: 'tab-c',
+      createBroadcastChannel: (name) => hub.createChannel(name),
+    });
+    await tabC.hydrate();
+
+    const backup2 = JSON.stringify({
+      schemaVersion: 1,
+      cases: {
+        'c-from-c': {
+          caseId: 'c-from-c',
+          status: 'review-again',
+          maxLadderStep: 2,
+          usedIhc: false,
+          updatedAt: 200,
+        },
+      },
+      settings: { difficultyFilter: 'core', activeCategory: 'papillary' },
+    });
+    await tabC.importBackupJson(backup2, { mode: 'replace' }); // tabC.syncEpoch = 1 -> tabA must stay at 1
+
+    expect(Object.keys(tabA.getState().cases)).toEqual(['c-from-c']);
+
+    await tabC.recordOutcome({
+      caseId: 'c2',
+      status: 'needed-hints',
+      maxLadderStep: 3,
+      usedIhc: true,
+      updatedAt: 300,
+    });
+
+    expect(tabA.getState().cases['c2']?.status).toBe('needed-hints');
+    expect(Object.keys(tabA.getState().cases).sort()).toEqual(['c-from-c', 'c2']);
+
+    tabA.dispose();
+    tabC.dispose();
+  });
 });

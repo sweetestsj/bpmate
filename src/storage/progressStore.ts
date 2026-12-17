@@ -592,8 +592,6 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
           return;
         }
 
-        let stateToPersist = targetState;
-
         // If a non-replace write runs before hydrate() has started reading IDB,
         // merge pre-existing IDB cases & untouched settings first so nothing is lost.
         if (
@@ -606,19 +604,20 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
         ) {
           const replaceGenSnapshot = replaceGuard.current();
           const { found, value } = await readRawFromDb();
-          hasReadPersistedState = true;
 
-          if (disposed || !writeGuard.isCurrent(gen)) {
+          if (disposed) {
             return;
           }
-          if (found && replaceGuard.isCurrent(replaceGenSnapshot)) {
-            const migrated = migrateProgressState(value);
-            const merged = mergePersistedWithMemory(migrated, state);
-            if (!areProgressStatesEqual(state, merged)) {
-              state = merged;
-              notifyListeners();
+          if (replaceGuard.isCurrent(replaceGenSnapshot)) {
+            if (found) {
+              const migrated = migrateProgressState(value);
+              const merged = mergePersistedWithMemory(migrated, state);
+              if (!areProgressStatesEqual(state, merged)) {
+                state = merged;
+                notifyListeners();
+              }
             }
-            stateToPersist = merged;
+            hasReadPersistedState = true;
           }
         }
 
@@ -626,7 +625,9 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
           return;
         }
 
-        await putStateToDb(stateToPersist);
+        // Persist the latest in-memory state (which includes any merged pre-existing IDB data).
+        const latestStateToPersist = isReplace ? targetState : state;
+        await putStateToDb(latestStateToPersist);
       } finally {
         pendingWritesCount = Math.max(0, pendingWritesCount - 1);
       }
@@ -692,7 +693,7 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
         if (parsed.epoch !== undefined && parsed.epoch < syncEpoch) {
           return;
         }
-        syncEpoch = Math.max(syncEpoch + 1, parsed.epoch ?? syncEpoch + 1);
+        syncEpoch = Math.max(syncEpoch, parsed.epoch ?? syncEpoch);
         replaceGuard.next();
         hasReadPersistedState = true;
         settingsTouched.difficultyFilter = true;
@@ -791,16 +792,16 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
     }
 
     const hGen = hydrateGuard.next();
-    const shouldAwaitPriorWrites = pendingWritesCount > 0;
-    const priorWrites = writeChain;
+    const replaceGenAtStart = replaceGuard.current();
+    const shouldDrainPriorWrites = pendingWritesCount > 0;
 
-    if (!shouldAwaitPriorWrites) {
+    if (!shouldDrainPriorWrites) {
       readClaimedByHydrate = true;
     }
 
     const runHydrate = async (): Promise<ProgressState> => {
-      if (shouldAwaitPriorWrites) {
-        await priorWrites;
+      while (pendingWritesCount > 0) {
+        await writeChain;
         if (disposed) {
           return state;
         }
@@ -810,13 +811,24 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
           }
           return state;
         }
-        readClaimedByHydrate = true;
       }
 
-      const replaceGenAtRead = replaceGuard.current();
+      if (!replaceGuard.isCurrent(replaceGenAtStart)) {
+        const wasHydrated = hydrated;
+        hydrated = true;
+        if (latestHydratePromise === currentPromise) {
+          latestHydratePromise = null;
+        }
+        if (!wasHydrated) {
+          notifyListeners();
+        }
+        return state;
+      }
+
+      readClaimedByHydrate = true;
+
       const stateAtReadStart = state;
       const { found, value } = await readRawFromDb();
-      hasReadPersistedState = true;
 
       if (disposed) {
         return state;
@@ -834,8 +846,9 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
       const wasHydrated = hydrated;
       let stateChanged = false;
 
-      // Only merge/apply IDB state if no destructive 'replace' occurred during the async read.
-      if (replaceGuard.isCurrent(replaceGenAtRead)) {
+      // Only merge/apply IDB state if no destructive 'replace' occurred since hydrate() started.
+      if (replaceGuard.isCurrent(replaceGenAtStart)) {
+        hasReadPersistedState = true;
         if (found) {
           const isAlreadyValidV1 = validateProgressBackup(value).ok;
           const migrated = migrateProgressState(value);
