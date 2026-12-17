@@ -332,4 +332,44 @@ describe('Tier 2 integration: validatePacksDirectory', () => {
     expect(joined).toContain('pack filename must match pack.category');
     expect(joined).toContain('must live under /slides/');
   });
+
+  it('rejects a symlinked public/slides directory that escapes publicDir', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bpmate-symlink-escape-'));
+    tempDirs.push(root);
+    const outsideDir = path.join(root, 'outside');
+    const publicDir = path.join(root, 'public');
+    const packsDir = path.join(publicDir, 'packs');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.mkdirSync(packsDir, { recursive: true });
+    fs.writeFileSync(path.join(outsideDir, 'leak.webp'), makeValidWebpVp8Bytes(1000, 800));
+
+    // Symlink public/slides -> ../outside
+    fs.symlinkSync(outsideDir, path.join(publicDir, 'slides'), 'dir');
+
+    const escapingCase = makeSampleCase({
+      heSlides: [
+        {
+          power: 'low',
+          url: '/slides/leak.webp',
+          width: 1000,
+          height: 800,
+          attribution: 'Author',
+          license: 'CC0',
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Leak.jpg',
+        },
+      ],
+      ihcSlides: [],
+    });
+
+    fs.writeFileSync(
+      path.join(packsDir, 'mimics.json'),
+      JSON.stringify(makePack('mimics', [escapingCase])),
+    );
+
+    const report = validatePacksDirectory({ publicDir, packsDir });
+    expect(report.ok).toBe(false);
+    const joined = report.errors.join('\n');
+    expect(joined).toContain('resolves outside public directory');
+    expect(joined).toContain('escapes public root');
+  });
 });

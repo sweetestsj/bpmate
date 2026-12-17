@@ -22,6 +22,7 @@ from typing import Any
 try:
     from .common import (
         USER_AGENT,
+        has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
         sanitize_slug,
@@ -30,6 +31,7 @@ try:
 except ImportError:  # pragma: no cover - direct CLI script execution
     from common import (  # type: ignore[no-redef]
         USER_AGENT,
+        has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
         sanitize_slug,
@@ -45,12 +47,6 @@ _ALI_LICENSE_REF = "{http://www.niso.org/schemas/ali/1.0/}license_ref"
 _ENTITY_DECL_RE = re.compile(r"<!ENTITY\b", re.IGNORECASE)
 _INLINE_DTD_RE = re.compile(r"<!DOCTYPE\b[^>]*\[", re.IGNORECASE | re.DOTALL)
 _PMCID_RE = re.compile(r"^(?:PMC)?(\d+)$", re.IGNORECASE)
-_FORBIDDEN_PMC_LICENSE_RE = re.compile(
-    r"(?:\bNC\b|[-_/ ]NC(?:\b|[-_/ ])|NON[- ]?COMMERCIAL|"
-    r"\bND\b|[-_/ ]ND(?:\b|[-_/ ])|NO[- ]?DERIV(?:ATIVE)?S?|"
-    r"ALL\s+RIGHTS\s+RESERVED|NO[- ]CC)",
-    re.IGNORECASE,
-)
 
 ALLOWED_TAR_IMAGE_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"})
 
@@ -156,8 +152,11 @@ def parse_oa_fcgi_response(xml_text: Any) -> dict[str, dict[str, Any]]:
         pmcid = normalize_pmcid(record.attrib.get("id", ""))
         if not pmcid:
             continue
-        if str(record.attrib.get("retracted", "")).strip().lower() == "yes":
-            continue
+        is_retracted = str(record.attrib.get("retracted", "")).strip().lower() in (
+            "yes",
+            "true",
+            "1",
+        )
 
         raw_license = record.attrib.get("license", "").strip()
         norm_license: str | None = None
@@ -169,20 +168,22 @@ def parse_oa_fcgi_response(xml_text: Any) -> dict[str, dict[str, Any]]:
 
         tgz_url = ""
         pdf_url = ""
-        for link in record.findall("link"):
-            fmt = link.attrib.get("format", "").strip().lower()
-            href = _normalize_oa_href(link.attrib.get("href", ""))
-            if not (href.startswith("https://") or href.startswith("http://")):
-                continue
-            if fmt in ("tgz", "tar.gz") and not tgz_url:
-                tgz_url = href
-            elif fmt == "pdf" and not pdf_url:
-                pdf_url = href
+        if not is_retracted:
+            for link in record.findall("link"):
+                fmt = link.attrib.get("format", "").strip().lower()
+                href = _normalize_oa_href(link.attrib.get("href", ""))
+                if not (href.startswith("https://") or href.startswith("http://")):
+                    continue
+                if fmt in ("tgz", "tar.gz") and not tgz_url:
+                    tgz_url = href
+                elif fmt == "pdf" and not pdf_url:
+                    pdf_url = href
 
         packages[pmcid] = {
             "pmcid": pmcid,
             "citation": record.attrib.get("citation", "").strip(),
             "license": norm_license,
+            "retracted": is_retracted,
             "tgz_url": tgz_url,
             "pdf_url": pdf_url,
         }
@@ -216,7 +217,7 @@ def _extract_jats_open_license(article: ET.Element) -> str | None:
 
     # First verify no license statement imposes NC/ND/All Rights Reserved.
     for text in candidate_strings:
-        if _FORBIDDEN_PMC_LICENSE_RE.search(text):
+        if has_forbidden_license_terms(text):
             return None
 
     for text in candidate_strings:
@@ -296,10 +297,13 @@ def parse_pmc_jats_xml(
             continue
 
         oa_meta = oa_packages.get(pmcid) if oa_packages else None
-        if oa_meta and oa_meta.get("license") is not None:
-            # Verify oa.fcgi agrees with an allowed license too
-            if normalize_open_license(oa_meta["license"]) is None:
+        if oa_meta is not None:
+            if oa_meta.get("retracted") is True:
                 continue
+            if oa_meta.get("license") is not None:
+                # Verify oa.fcgi agrees with an allowed license too
+                if normalize_open_license(oa_meta["license"]) is None:
+                    continue
 
         article_title = _itertext_clean(
             article.find(".//front/article-meta/title-group/article-title")

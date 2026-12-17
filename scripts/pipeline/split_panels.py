@@ -507,6 +507,31 @@ def split_image_panels(
     return panels
 
 
+_PNG_SUPPORTED_MODES = frozenset({"1", "L", "LA", "P", "RGB", "RGBA"})
+
+
+def _prepare_panel_for_save(
+    image: Image.Image, output_format: Literal["png", "webp"]
+) -> Image.Image:
+    mode = image.mode
+    if output_format == "webp":
+        if mode in ("RGBA", "LA", "PA", "RGBa") or (
+            mode == "P" and "transparency" in image.info
+        ):
+            rgba = image.convert("RGBA")
+            canvas = Image.new("RGB", rgba.size, (255, 255, 255))
+            canvas.paste(rgba, mask=rgba.getchannel("A"))
+            return canvas
+        return image if mode == "RGB" else image.convert("RGB")
+
+    # PNG output format
+    if mode in ("PA", "RGBa"):
+        return image.convert("RGBA")
+    if mode in _PNG_SUPPORTED_MODES:
+        return image
+    return image.convert("RGB")
+
+
 def split_panels_file(
     input_path: Path | str,
     out_dir: Path | str,
@@ -548,10 +573,11 @@ def split_panels_file(
     for panel in panels:
         filename = f"{stem}_panel_{panel.label.lower()}_r{panel.row + 1}c{panel.col + 1}{ext}"
         dest = out_path / filename
+        out_image = _prepare_panel_for_save(panel.image, output_format)
         if output_format == "webp":
-            panel.image.convert("RGB").save(dest, format="WEBP", quality=90, method=6)
+            out_image.save(dest, format="WEBP", quality=90, method=6)
         else:
-            panel.image.save(dest, format="PNG")
+            out_image.save(dest, format="PNG")
         written.append(
             {
                 "index": panel.index,

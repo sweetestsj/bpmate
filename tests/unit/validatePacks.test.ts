@@ -151,6 +151,8 @@ describe('Tier 1 pure image header parsers', () => {
       new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x02]),
       new Uint8Array([0xff, 0xd8, 0x00, 0x00]),
       makePngHeader(0, 500),
+      makePngHeader(800, 600).slice(0, 24),
+      makePngHeader(800, 600).slice(0, 28),
       makeJpegHeader(500, 0, 0xc0),
       makeWebpVp8Header(100, 100).slice(0, 22),
       makeWebpVp8lHeader(500, 500).slice(0, 18),
@@ -163,6 +165,11 @@ describe('Tier 1 pure image header parsers', () => {
       expect(parsePngDimensions(buf)).toBeNull();
       expect(parseJpegDimensions(buf)).toBeNull();
     }
+
+    // Invalid PNG IHDR length != 13 fails closed
+    const badIhdrPng = makePngHeader(800, 600);
+    new DataView(badIhdrPng.buffer).setUint32(8, 12, false);
+    expect(parsePngDimensions(badIhdrPng)).toBeNull();
 
     // Corrupt VP8 start code
     const badVp8 = makeWebpVp8Header(600, 500);
@@ -200,6 +207,29 @@ describe('Tier 1 spoiler & safe slide path guards', () => {
     // Short diagnosis acronym boundary safety
     expect(hasDiagnosisSpoiler('Biopsy with florid LCIS involvement.', 'LCIS')).toBe(true);
     expect(hasDiagnosisSpoiler('Other finding with nuclear atypia.', 'ER')).toBe(false);
+
+    // Hyphenated, punctuated, curly-apostrophe, and parenthetical diagnosis spoiler variants
+    expect(
+      hasDiagnosisSpoiler('45yo with sclerosing-adenosis on core.', 'Sclerosing adenosis'),
+    ).toBe(true);
+    expect(
+      hasDiagnosisSpoiler('45yo with sclerosing, adenosis on core.', 'Sclerosing adenosis'),
+    ).toBe(true);
+    expect(
+      hasDiagnosisSpoiler('45yo with Paget’s disease of nipple.', "Paget's disease"),
+    ).toBe(true);
+    expect(
+      hasDiagnosisSpoiler('45yo with ductal carcinoma in situ.', 'Ductal carcinoma in-situ'),
+    ).toBe(true);
+    expect(
+      hasDiagnosisSpoiler(
+        '45yo with invasive lobular carcinoma.',
+        'Invasive lobular carcinoma (ILC)',
+      ),
+    ).toBe(true);
+    expect(
+      hasDiagnosisSpoiler('45yo with mucinous adenocarcinoma.', 'Carcinoma'),
+    ).toBe(false);
   });
 
   it('resolves valid /slides/... paths while rejecting path traversal and non-slide assets', () => {

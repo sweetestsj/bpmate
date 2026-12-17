@@ -38,10 +38,14 @@ _CORE_SCHEMA_LICENSE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _FORBIDDEN_LICENSE_RE = re.compile(
-    r"(?:\bNC\b|[-_/ ]NC(?:\b|[-_/ ])|NON[- ]?COMMERCIAL|"
-    r"\bND\b|[-_/ ]ND(?:\b|[-_/ ])|NO[- ]?DERIV(?:ATIVE)?S?|"
-    r"ALL\s+RIGHTS\s+RESERVED|COPYRIGHT(?:ED)?|FAIR\s+USE|"
-    r"PROPRIETARY|PERMISSION\s+REQUIRED|NO[- ]CC|RESTRICTED)",
+    r"(?:(?:^|[^A-Z])(?:NC|ND)(?=$|[^A-Z])|"
+    r"NON[- ]?COMMERCIAL|NO[- ]?COMMERCIAL|"
+    r"COMMERCIAL\s+USE\s+PROHIBITED|PROHIBITED\s+COMMERCIAL|"
+    r"NO[- ]?DERIV(?:ATIVE)?S?|"
+    r"ALL[\s-]+RIGHTS[\s-]+RESERVED|"
+    r"COPYRIGHT(?:ED)?|FAIR[\s-]+USE|"
+    r"PROPRIETARY|PERMISSION[\s-]+REQUIRED|"
+    r"NO[- ]CC|\bRESTRICTED\b)",
     re.IGNORECASE,
 )
 
@@ -50,6 +54,36 @@ _CC_URL_RE = re.compile(
     r"(?:(licenses)/(by|by-sa)/(\d+\.\d+)|"
     r"(publicdomain)/(zero|mark)/(\d+\.\d+))",
     re.IGNORECASE,
+)
+
+_CC_SHORT_RE = re.compile(
+    r"^CC(?:"
+    r"(?P<zero>0)(?:[- ](?P<zver>1\.0))?(?:[- ]UNIVERSAL)?"
+    r"|"
+    r"[- ]BY(?P<sa>[- ]SA)?(?:[- ](?P<ver>1\.0|2\.0|2\.5|3\.0|4\.0)"
+    r"(?:\s*,\s*(?:1\.0|2\.0|2\.5|3\.0|4\.0))*)?"
+    r"(?:[- ](?:INTERNATIONAL|UNPORTED|GENERIC|US))?"
+    r")"
+    r"(?: LICENSE)?(?:\s*\(UNRESTRICTED(?:\s+USE)?\))?$"
+)
+
+_CC_VERBOSE_RE = re.compile(
+    r"^(?:THIS\s+(?:IS\s+AN?\s+)?OPEN[- ]ACCESS\s+ARTICLE\s+)?"
+    r"(?:DISTRIBUTED\s+UNDER\s+(?:THE\s+TERMS\s+OF\s+)?(?:A|THE)\s+)?"
+    r"CREATIVE\s+COMMONS\s+"
+    r"(?:"
+    r"(?P<zero>CC0|ZERO|PUBLIC\s+DOMAIN\s+DEDICATION)(?:[- ]+(?P<zver>1\.0))?(?:\s+UNIVERSAL)?"
+    r"|"
+    r"ATTRIBUTION(?P<sa>\s*[- ]\s*SHARE\s*[- ]?\s*ALIKE)?"
+    r"(?:\s+(?P<ver>1\.0|2\.0|2\.5|3\.0|4\.0))?"
+    r"(?:\s+(?:INTERNATIONAL|UNPORTED|GENERIC|US))?"
+    r")"
+    r"(?:\s+LICENSE)?"
+    r"(?:\s*\(UNRESTRICTED(?:\s+USE)?\)|[.,]?\s+WHICH\s+PERMITS\s+UNRESTRICTED\s+USE.*)?$"
+)
+
+_PD_FULL_RE = re.compile(
+    r"^PUBLIC DOMAIN(?: (?P<kind>MARK|DEDICATION)(?: (?P<ver>1\.0))?)?(?:\s*\(UNRESTRICTED(?:\s+USE)?\))?$"
 )
 
 _SCRIPT_STYLE_RE = re.compile(
@@ -196,6 +230,13 @@ def _matches_core_schema_license(candidate: str) -> bool:
     return any(p.match(upper) is not None for p in _CORE_SCHEMA_LICENSE_PATTERNS)
 
 
+def has_forbidden_license_terms(raw: Any) -> bool:
+    """Return True when raw text contains NC, ND, commercial restriction, or proprietary markers."""
+    if not isinstance(raw, str):
+        return False
+    return _FORBIDDEN_LICENSE_RE.search(raw) is not None
+
+
 def normalize_open_license(raw: Any) -> str | None:
     """Normalize an open-access license name or URL, failing closed on NC/ND/proprietary."""
     if not isinstance(raw, str):
@@ -234,41 +275,39 @@ def normalize_open_license(raw: Any) -> str | None:
 
     upper = _WHITESPACE_RE.sub(" ", cleaned.upper())
 
-    # Normalize verbose Creative Commons phrasing
-    if "CREATIVE COMMONS" in upper or upper.startswith("CC"):
-        # Multi-version Wikimedia string like "CC-BY-SA-3.0,2.5,2.0,1.0"
-        multi_ver = re.match(
-            r"^(?:CC[- ]BY(?:[- ]SA)?)[- ](\d+\.\d+)(?:\s*,\s*\d+\.\d+)+$",
-            upper,
-        )
-        if multi_ver:
-            ver = multi_ver.group(1)
-            prefix = "CC-BY-SA" if "SA" in upper else "CC-BY"
-            candidate = f"{prefix} {ver}"
+    # Strict short Creative Commons syntax (e.g. CC0, CC BY 4.0, CC-BY-SA-3.0,2.5,2.0,1.0)
+    short_match = _CC_SHORT_RE.match(upper)
+    if short_match:
+        if short_match.group("zero"):
+            zver = short_match.group("zver") or ""
+            candidate = f"CC0 {zver}" if zver else "CC0"
             return candidate if _matches_core_schema_license(candidate) else None
+        ver = short_match.group("ver") or ""
+        prefix = "CC-BY-SA" if short_match.group("sa") else "CC-BY"
+        candidate = f"{prefix} {ver}" if ver else prefix
+        return candidate if _matches_core_schema_license(candidate) else None
 
-        ver_match = re.search(r"\b(1\.0|2\.0|2\.5|3\.0|4\.0)\b", upper)
-        ver = ver_match.group(1) if ver_match else ""
-
-        if "CC0" in upper or "ZERO" in upper:
-            candidate = f"CC0 {ver}" if ver else "CC0"
+    # Strict verbose Creative Commons syntax (rejects unknown modifiers/versions)
+    verbose_match = _CC_VERBOSE_RE.match(upper)
+    if verbose_match:
+        if verbose_match.group("zero"):
+            zver = verbose_match.group("zver") or ""
+            candidate = f"CC0 {zver}" if zver else "CC0"
             return candidate if _matches_core_schema_license(candidate) else None
+        ver = verbose_match.group("ver") or ""
+        prefix = "CC-BY-SA" if verbose_match.group("sa") else "CC-BY"
+        candidate = f"{prefix} {ver}" if ver else prefix
+        return candidate if _matches_core_schema_license(candidate) else None
 
-        if "BY-SA" in upper or "BY SA" in upper or (
-            "ATTRIBUTION" in upper and "SHARE" in upper
-        ):
-            candidate = f"CC-BY-SA {ver}" if ver else "CC-BY-SA"
-            return candidate if _matches_core_schema_license(candidate) else None
-
-        if "CC-BY" in upper or "CC BY" in upper or "ATTRIBUTION" in upper:
-            candidate = f"CC-BY {ver}" if ver else "CC-BY"
-            return candidate if _matches_core_schema_license(candidate) else None
-
-    if "PUBLIC DOMAIN" in upper:
-        if "DEDICATION" in upper:
-            candidate = "Public Domain Dedication 1.0" if "1.0" in upper else "Public Domain Dedication"
-        elif "MARK" in upper:
-            candidate = "Public Domain Mark 1.0" if "1.0" in upper else "Public Domain Mark"
+    # Strict Public Domain Mark / Dedication syntax (rejects unknown versions like 2.0)
+    pd_full_match = _PD_FULL_RE.match(upper)
+    if pd_full_match:
+        kind = pd_full_match.group("kind")
+        ver = pd_full_match.group("ver")
+        if kind == "DEDICATION":
+            candidate = "Public Domain Dedication 1.0" if ver else "Public Domain Dedication"
+        elif kind == "MARK":
+            candidate = "Public Domain Mark 1.0" if ver else "Public Domain Mark"
         else:
             candidate = "Public Domain"
         return candidate if _matches_core_schema_license(candidate) else None

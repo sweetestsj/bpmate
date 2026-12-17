@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import urllib.parse
 import urllib.request
@@ -19,6 +18,7 @@ from typing import Any
 try:
     from .common import (
         USER_AGENT,
+        has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
         sanitize_filename,
@@ -28,6 +28,7 @@ try:
 except ImportError:  # pragma: no cover - direct CLI script execution
     from common import (  # type: ignore[no-redef]
         USER_AGENT,
+        has_forbidden_license_terms,
         normalize_open_license,
         parse_caption,
         sanitize_filename,
@@ -54,14 +55,6 @@ MIME_TO_EXT: dict[str, str] = {
     "image/webp": ".webp",
     "image/tiff": ".tif",
 }
-
-_FORBIDDEN_USAGE_TERMS_RE = re.compile(
-    r"(?:\bNC\b|[-_/ ]NC(?:\b|[-_/ ])|NON[- ]?COMMERCIAL|"
-    r"\bND\b|[-_/ ]ND(?:\b|[-_/ ])|NO[- ]?DERIV(?:ATIVE)?S?|"
-    r"ALL\s+RIGHTS\s+RESERVED|COPYRIGHT(?:ED)?|FAIR\s+USE|"
-    r"PROPRIETARY|PERMISSION\s+REQUIRED|NO[- ]CC|RESTRICTED)",
-    re.IGNORECASE,
-)
 
 
 def _is_http_url(value: Any) -> bool:
@@ -202,7 +195,7 @@ def parse_wikimedia_response(
         usage_terms = _extract_meta_value(ext, "UsageTerms")
 
         # Fail closed if UsageTerms carries NC/ND/All-Rights-Reserved contradictions.
-        if usage_terms and _FORBIDDEN_USAGE_TERMS_RE.search(usage_terms):
+        if usage_terms and has_forbidden_license_terms(usage_terms):
             if normalize_open_license(usage_terms) is None:
                 continue
 

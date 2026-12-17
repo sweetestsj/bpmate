@@ -93,7 +93,7 @@ function readUInt32BE(bytes: Uint8Array, offset: number): number {
 
 export function parsePngDimensions(bytes: Uint8Array): ImageDimensions | null {
   try {
-    if (!(bytes instanceof Uint8Array) || bytes.length < 24) {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 29) {
       return null;
     }
     for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
@@ -102,7 +102,10 @@ export function parsePngDimensions(bytes: Uint8Array): ImageDimensions | null {
       }
     }
     const ihdrLength = readUInt32BE(bytes, 8);
-    if (ihdrLength < 13 || readAscii(bytes, 12, 4) !== 'IHDR') {
+    if (ihdrLength !== 13 || readAscii(bytes, 12, 4) !== 'IHDR') {
+      return null;
+    }
+    if (bytes.length < 16 + ihdrLength) {
       return null;
     }
     const width = readUInt32BE(bytes, 16);
@@ -272,22 +275,55 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function normalizeSpoilerText(value: string): string {
+  return value
+    .replace(/['’‘`]/g, "'")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function matchesNormalizedPhrase(normStem: string, normPhrase: string): boolean {
+  if (!normStem || !normPhrase) {
+    return false;
+  }
+  const escaped = escapeRegExp(normPhrase);
+  const prefix = /^[a-z0-9]/.test(normPhrase) ? '(?<![a-z0-9])' : '';
+  if (normPhrase.length <= 5) {
+    const suffix = /[a-z0-9]$/.test(normPhrase) ? '(?![a-z0-9])' : '';
+    return new RegExp(`${prefix}${escaped}${suffix}`, 'i').test(normStem);
+  }
+  return new RegExp(`${prefix}${escaped}`, 'i').test(normStem);
+}
+
 export function hasDiagnosisSpoiler(clinicalStem: string, diagnosis: string): boolean {
   if (typeof clinicalStem !== 'string' || typeof diagnosis !== 'string') {
     return false;
   }
-  const normStem = clinicalStem.trim().replace(/\s+/g, ' ').toLowerCase();
-  const normDiag = diagnosis.trim().replace(/\s+/g, ' ').toLowerCase();
-  if (!normStem || !normDiag) {
+  const normStem = normalizeSpoilerText(clinicalStem);
+  if (!normStem) {
     return false;
   }
-  if (normDiag.length <= 5) {
-    const escaped = escapeRegExp(normDiag);
-    const prefix = /^[a-z0-9]/.test(normDiag) ? '(?<![a-z0-9])' : '';
-    const suffix = /[a-z0-9]$/.test(normDiag) ? '(?![a-z0-9])' : '';
-    return new RegExp(`${prefix}${escaped}${suffix}`, 'i').test(normStem);
+
+  const baseDiagnosis = diagnosis.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+  const rawCandidates = baseDiagnosis && baseDiagnosis !== diagnosis.trim()
+    ? [diagnosis, baseDiagnosis]
+    : [diagnosis];
+
+  for (const candidate of rawCandidates) {
+    const normDiag = normalizeSpoilerText(candidate);
+    if (normDiag && matchesNormalizedPhrase(normStem, normDiag)) {
+      return true;
+    }
+    // Also catch missing-apostrophe variants (e.g. "Paget's" vs "Pagets")
+    const noAposStem = normalizeSpoilerText(clinicalStem.replace(/['’‘`]/g, ''));
+    const noAposDiag = normalizeSpoilerText(candidate.replace(/['’‘`]/g, ''));
+    if (noAposDiag && matchesNormalizedPhrase(noAposStem, noAposDiag)) {
+      return true;
+    }
   }
-  return normStem.includes(normDiag);
+
+  return false;
 }
 
 export function resolveSafeLocalSlidePath(
@@ -395,11 +431,30 @@ export function validatePacksDirectory(
     }
   }
 
+  let resolvedPublicRealRoot: string | null = null;
+  if (fs.existsSync(publicDir)) {
+    try {
+      resolvedPublicRealRoot = fs.realpathSync(publicDir);
+    } catch {
+      resolvedPublicRealRoot = null;
+    }
+  }
+
   let resolvedSlidesRealRoot: string | null = null;
+  let slidesRootEscapesPublic = false;
   const slidesRoot = path.resolve(publicDir, 'slides');
   if (fs.existsSync(slidesRoot)) {
     try {
       resolvedSlidesRealRoot = fs.realpathSync(slidesRoot);
+      if (
+        resolvedPublicRealRoot !== null &&
+        !resolvedSlidesRealRoot.startsWith(`${resolvedPublicRealRoot}${path.sep}`)
+      ) {
+        slidesRootEscapesPublic = true;
+        errors.push(
+          `slides directory "${slidesRoot}" resolves outside public directory "${resolvedPublicRealRoot}"`,
+        );
+      }
     } catch {
       resolvedSlidesRealRoot = null;
     }
@@ -520,10 +575,19 @@ export function validatePacksDirectory(
           continue;
         }
 
+        if (slidesRootEscapesPublic) {
+          errors.push(`${slideTag}: symlinked public/slides directory escapes public root for "${slide.url}"`);
+          continue;
+        }
+
         if (resolvedSlidesRealRoot !== null) {
           try {
             const realAssetPath = fs.realpathSync(resolved.filePath);
-            if (!realAssetPath.startsWith(`${resolvedSlidesRealRoot}${path.sep}`)) {
+            if (
+              !realAssetPath.startsWith(`${resolvedSlidesRealRoot}${path.sep}`) ||
+              (resolvedPublicRealRoot !== null &&
+                !realAssetPath.startsWith(`${resolvedPublicRealRoot}${path.sep}`))
+            ) {
               errors.push(`${slideTag}: symlink escapes public/slides directory "${slide.url}"`);
               continue;
             }

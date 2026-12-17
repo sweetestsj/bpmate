@@ -118,6 +118,7 @@ class TestCommonHelpers(unittest.TestCase):
             ("https://creativecommons.org/licenses/by-sa/4.0/", "CC-BY-SA 4.0"),
             ("https://creativecommons.org/publicdomain/zero/1.0/", "CC0 1.0"),
             ("Creative Commons Attribution 4.0 International", "CC-BY 4.0"),
+            ("Creative Commons Attribution 4.0 (unrestricted use)", "CC-BY 4.0"),
             ("Public domain", "Public Domain"),
             ("PD-self", "PD-self"),
         ]
@@ -127,8 +128,18 @@ class TestCommonHelpers(unittest.TestCase):
 
         rejected_cases = [
             "CC-BY-NC",
+            "CC-BY-NC4.0",
+            "CC-BY-ND4.0",
+            "CC-BY-SA-3.0-NC4.0",
+            "CC0-1.0-NC4.0",
             "CC BY-NC-SA 4.0",
             "CC-BY-ND 4.0",
+            "CC-BY 4.0 (No commercial use)",
+            "CC-BY 4.0; commercial use prohibited",
+            "CC-BY 4.0 All-Rights-Reserved",
+            "CC-BY-XYZ 4.0",
+            "CC-BY 5.0",
+            "Public Domain Mark 2.0",
             "https://creativecommons.org/licenses/by-nc/4.0/",
             "https://creativecommons.org/licenses/by-nc-nd/4.0/",
             "Creative Commons Attribution-NonCommercial 4.0",
@@ -289,6 +300,34 @@ class TestSplitPanels(unittest.TestCase):
             self.assertEqual(report["panel_count"], 4)
             for item in report["panels"]:
                 self.assertTrue(Path(item["path"]).is_file())
+
+    def test_split_panels_file_handles_cmyk_jpeg_to_png_and_webp(self) -> None:
+        composite = _make_2x2_composite(panel_size=540, gutter=16).convert("CMYK")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cmyk_jpg = tmp_path / "cmyk_composite.jpg"
+            png_dir = tmp_path / "out_png"
+            webp_dir = tmp_path / "out_webp"
+            composite.save(cmyk_jpg, format="JPEG", quality=95)
+
+            png_report = split_panels_file(
+                cmyk_jpg, png_dir, grid=(2, 2), output_format="png"
+            )
+            self.assertTrue(png_report["ok"])
+            self.assertEqual(png_report["panel_count"], 4)
+            for item in png_report["panels"]:
+                with Image.open(item["path"]) as saved:
+                    self.assertEqual(saved.format, "PNG")
+                    self.assertEqual(saved.mode, "RGB")
+
+            webp_report = split_panels_file(
+                cmyk_jpg, webp_dir, grid=(2, 2), output_format="webp"
+            )
+            self.assertTrue(webp_report["ok"])
+            self.assertEqual(webp_report["panel_count"], 4)
+            for item in webp_report["panels"]:
+                with Image.open(item["path"]) as saved:
+                    self.assertEqual(saved.format, "WEBP")
 
 
 class TestOptimizeSlide(unittest.TestCase):
@@ -476,8 +515,11 @@ class TestPmcParser(unittest.TestCase):
         </OA>"""
         oa_pkgs = parse_oa_fcgi_response(oa_xml)
         self.assertIn("PMC1234567", oa_pkgs)
+        self.assertFalse(oa_pkgs["PMC1234567"]["retracted"])
         self.assertNotIn("PMC9999999", oa_pkgs)
-        self.assertNotIn("PMC8888888", oa_pkgs)
+        self.assertIn("PMC8888888", oa_pkgs)
+        self.assertTrue(oa_pkgs["PMC8888888"]["retracted"])
+        self.assertEqual(oa_pkgs["PMC8888888"]["tgz_url"], "")
         self.assertTrue(oa_pkgs["PMC1234567"]["tgz_url"].startswith("https://ftp.ncbi.nlm.nih.gov/"))
 
         jats_xml = """<?xml version="1.0"?>
@@ -533,6 +575,26 @@ class TestPmcParser(unittest.TestCase):
               </fig>
             </body>
           </article>
+          <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ali="http://www.niso.org/schemas/ali/1.0/">
+            <front>
+              <article-meta>
+                <article-id pub-id-type="pmcid">PMC8888888</article-id>
+                <title-group><article-title>Retracted OA article claiming CC-BY</article-title></title-group>
+                <permissions>
+                  <license license-type="open-access">
+                    <ali:license_ref>https://creativecommons.org/licenses/by/4.0/</ali:license_ref>
+                  </license>
+                </permissions>
+              </article-meta>
+            </front>
+            <body>
+              <fig id="Fig1">
+                <label>Fig. 1</label>
+                <caption><p>Should be rejected because oa.fcgi marks PMCID retracted.</p></caption>
+                <graphic xlink:href="retracted_fig.jpg"/>
+              </fig>
+            </body>
+          </article>
         </pmc-articleset>"""
 
         candidates = parse_pmc_jats_xml(jats_xml, oa_packages=oa_pkgs)
@@ -547,6 +609,32 @@ class TestPmcParser(unittest.TestCase):
         self.assertIn("p63", c["caption_hints"]["ihc_stains"])
         self.assertIn("SMMHC", c["caption_hints"]["ihc_stains"])
         self.assertTrue(c["oa_package_url"].endswith("PMC1234567.tar.gz"))
+
+        # JATS <license-p> with "(unrestricted use)" and no <ali:license_ref> is accepted cleanly
+        unrestricted_jats = """<?xml version="1.0"?>
+        <article xmlns:xlink="http://www.w3.org/1999/xlink">
+          <front>
+            <article-meta>
+              <article-id pub-id-type="pmcid">PMC7777777</article-id>
+              <title-group><article-title>Unrestricted CC-BY prose license</article-title></title-group>
+              <permissions>
+                <license license-type="open-access">
+                  <license-p>Creative Commons Attribution 4.0 (unrestricted use)</license-p>
+                </license>
+              </permissions>
+            </article-meta>
+          </front>
+          <body>
+            <fig id="Fig1">
+              <label>Fig. 1</label>
+              <caption><p>Phyllodes tumor 10x.</p></caption>
+              <graphic xlink:href="phyllodes.jpg"/>
+            </fig>
+          </body>
+        </article>"""
+        unrestricted_cands = parse_pmc_jats_xml(unrestricted_jats)
+        self.assertEqual(len(unrestricted_cands), 1)
+        self.assertEqual(unrestricted_cands[0]["license"], "CC-BY 4.0")
 
         # XXE / entity declaration and malformed XML fail closed
         xxe_xml = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "evil">]><article>&xxe;</article>'
