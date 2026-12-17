@@ -14,7 +14,7 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
 | `npm run test:runtime` | Runs Tier 3 real-runtime verification tests under `tests/runtime/`. |
 | `npm run test:pipeline` | Runs Python `unittest` pipeline suite (`python3 -m unittest discover -s tests/pipeline`). |
 | `npm run validate:packs` | Runs `tsx scripts/validate-packs.ts` against `public/packs/` and `public/slides/` (supports `--require-all`, `--json`). |
-| `npm run build` | Builds the production Vite + React + Tailwind + Workbox PWA bundle into `dist/`. |
+| `npm run build` | Builds the production Vite + React + Tailwind + Workbox PWA bundle into `dist/` (respects optional `VITE_BASE_PATH`, e.g. `VITE_BASE_PATH=/bpmate/`). |
 
 ## 2. Three-Tier Test Architecture
 
@@ -51,10 +51,19 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
   - Executes `tsx scripts/validate-packs.ts --require-all --json` against the real populated `public/packs/` (6 packs, 43 cases, 141 unique WebP slides) and `public/slides/` workspace, verifying zero errors, both `core` and `consult` cases in every category, spoiler-free slide attributions and IHC stain tab labels, and zero orphaned slide files on disk.
   - Runs an end-to-end real-process pipeline round-trip: generates a 1220×1220 2×2 composite PNG → splits via `python3 scripts/pipeline/split_panels.py --grid 2x2 --crop-corner-pct 0.08` → optimizes all 4 panels to WebP via `python3 scripts/pipeline/optimize_slide.py` → verifies a real `CategoryPack` JSON via `tsx scripts/validate-packs.ts`, then confirms corrupted WebP bytes fail non-zero.
   - Verifies `.github/workflows/ci.yml` installs `scripts/pipeline/requirements.txt` and executes `npm run test:pipeline` and `npm run validate:packs -- --require-all`.
+- `tests/runtime/pwa-deploy.test.ts`:
+  - Tests `normalizeBasePath` across edge inputs (`undefined`, empty string, `'/'`, `'bpmate'`, `'/bpmate'`, `'//org/bpmate///'`).
+  - Executes two real production Vite + `VitePWA` builds (`VITE_BASE_PATH=/` and `VITE_BASE_PATH=/bpmate/`) into isolated temporary output directories and verifies:
+    - `dist/manifest.webmanifest` neutral darkroom colors (`#121316`), `display: 'standalone'`, base-specific `start_url` and `scope`, and physical existence of every referenced icon inside `dist/`.
+    - `dist/index.html`, `dist/registerSW.js`, and `dist/_headers` subpath links and caching/security rules.
+    - Sandboxed `node:vm` evaluation of the real generated `dist/sw.js` confirming lightweight app-shell-only precaching (zero `slides/` or `packs/` entries), subpath-aware `navigateFallback` + denylist, and `bpmate-packs-v1` / `bpmate-slides-v1` `RegExp` routes matching both root (`/packs/mimics.json`, `/slides/mimics/...webp`) and subpath (`/bpmate/packs/mimics.json`, `/bpmate/slides/mimics/...webp`) URLs while rejecting non-matching paths.
+    - Presence and schema validity of all 6 category JSON files (`43` cases) and all `141` WebP slide files inside each built `dist/`.
+    - Subpath `createPackLoader({ baseUrl: '/bpmate/' })` resolution and `cacheCategoryPackOffline` prefetching against all 6 real packs without double slashes or broken paths.
+    - `.github/workflows/deploy.yml` configuration (triggers, Pages permissions, `concurrency: pages`, pack validation, `VITE_BASE_PATH=/bpmate/ npm run build`, and Pages upload/deploy actions).
 
-## 3. Continuous Integration (`.github/workflows/ci.yml`)
+## 3. Continuous Integration & Deployment (`.github/workflows/ci.yml` & `.github/workflows/deploy.yml`)
 
-CI runs on every `pull_request` to `main` and every `push` to `main` on **Node.js 22** + **Python 3.12**:
+CI (`.github/workflows/ci.yml`) runs on every `pull_request` to `main` and every `push` to `main` on **Node.js 22** + **Python 3.12**:
 1. `npm ci`
 2. `python3 -m pip install --no-cache-dir -r scripts/pipeline/requirements.txt`
 3. `npm run typecheck`
@@ -64,5 +73,7 @@ CI runs on every `pull_request` to `main` and every `push` to `main` on **Node.j
 7. `npm run validate:packs -- --require-all`
 8. `npm run build`
 9. Service Worker precache check verifying `dist/sw.js` excludes `slides/` and `packs/` (< 50 precache entries)
+
+Deployment (`.github/workflows/deploy.yml`) runs on `push` to `main` and `workflow_dispatch`, validating packs (`--require-all`), building with `VITE_BASE_PATH=/bpmate/`, verifying `dist/sw.js` excludes `slides/` and `packs/`, and publishing `dist/` to GitHub Pages via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
 
 All assertions are strictly deterministic — no wall-clock sleeps or flaky network calls are permitted in CI tests.

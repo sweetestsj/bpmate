@@ -1,14 +1,29 @@
+import process from 'node:process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+export function normalizeBasePath(rawBase?: string): string {
+  const trimmed = rawBase?.trim() ?? '';
+  if (!trimmed || trimmed === '/') {
+    return '/';
+  }
+  const stripped = trimmed.replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
+  return stripped ? `/${stripped}/` : '/';
+}
+
+const base = normalizeBasePath(process.env.VITE_BASE_PATH);
+
 export default defineConfig({
+  base,
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      scope: base,
+      includeManifestIcons: false,
       manifest: {
         name: 'BPMate',
         short_name: 'BPMate',
@@ -16,23 +31,23 @@ export default defineConfig({
         theme_color: '#121316',
         background_color: '#121316',
         display: 'standalone',
-        start_url: './',
-        scope: './',
+        start_url: base,
+        scope: base,
         icons: [
           {
-            src: 'icons/icon-192.png',
+            src: `${base}icons/icon-192.png`,
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'icons/icon-512.png',
+            src: `${base}icons/icon-512.png`,
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',
           },
           {
-            src: 'icons/icon.svg',
+            src: `${base}icons/icon.svg`,
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any',
@@ -42,7 +57,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         globIgnores: ['slides/**', 'packs/**'],
-        navigateFallback: 'index.html',
+        navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [/\/(?:packs|slides)\//i],
         runtimeCaching: [
           {
             urlPattern: /\/packs\/[^/?#]+\.json(?:[?#].*)?$/i,
@@ -59,7 +75,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/slides\/.+/i,
+            urlPattern: /\/slides\/.+\.(?:webp|jpe?g|png)(?:[?#].*)?$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'bpmate-slides-v1',

@@ -5,11 +5,12 @@ BPMate is an offline-capable, mobile-first Progressive Web App (PWA) designed as
 ## 1. Stack & Build Architecture
 
 - **Framework**: React 19 + TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
-- **Bundler**: Vite 6 (`@vitejs/plugin-react`)
+- **Bundler**: Vite 6 (`@vitejs/plugin-react`), configurable `base` via `VITE_BASE_PATH` (`normalizeBasePath`, defaulting to `'/'`, or `'/bpmate/'` for GitHub Pages)
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with Neutral Darkroom palette (`#121316` canvas, `#1A1C20` cards, `#E5E7EB` foreground)
-- **Offline PWA**: `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`, `display: 'standalone'`)
+- **Offline PWA**: `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`, `display: 'standalone'`, subpath-safe `start_url`/`scope`/icons/`navigateFallback`)
 - **Testing**: Vitest (`tests/unit/`, `tests/integration/` with `fake-indexeddb`, and `tests/runtime/`), Python `unittest` (`tests/pipeline/`), and build-time pack validation (`tsx scripts/validate-packs.ts`)
 - **Image Procurement & Optimization Pipeline (Phase 2)**: Python 3.12 + Pillow (`scripts/pipeline/`) for open-access Wikimedia/PMC curation, composite panel splitting, and metadata-stripped WebP encoding
+- **Static Deployment (Phase 4)**: GitHub Actions Pages workflow (`.github/workflows/deploy.yml`) and Cloudflare Pages / static host caching & security headers (`public/_headers`)
 
 ## 2. Pure Core, Thin Shell Layering
 
@@ -34,7 +35,7 @@ BPMate strictly separates deterministic domain logic from browser, storage, netw
 The pure-core boundary is enforced at three independent layers:
 1. **TypeScript (`tsconfig.core.json`)**: Compiles `src/core/**/*` with `"lib": ["ES2022"]` and `"types": []` so any accidental reference to `window`, `document`, `fetch`, `indexedDB`, `localStorage`, or Node globals fails `npm run typecheck`.
 2. **ESLint (`eslint.config.js`)**: Applies `no-restricted-globals`, `no-restricted-properties` (forbidding `Date.now` and `Math.random`), and `no-restricted-imports` to `src/core/**/*.ts`.
-3. **Runtime Smoke Test (`tests/runtime/core-isolation.test.ts`)**: Imports `src/core/index.ts` in a clean environment and audits `src/core/` sources to verify zero browser/storage/network imports and verify Vite production build + PWA manifest output.
+3. **Runtime Smoke Tests (`tests/runtime/core-isolation.test.ts` & `tests/runtime/pwa-deploy.test.ts`)**: Import `src/core/index.ts` in a clean environment to verify zero browser/storage/network imports, and execute real production Vite builds across both `/` and `/bpmate/` base paths to audit PWA manifests, Service Worker precaching, and subpath route matching.
 
 ## 3. Pure Domain Core (`src/core/`)
 
@@ -85,12 +86,14 @@ Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json` wi
 5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`, 7 cases)
 6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`, 8 cases)
 
-## 7. PWA & Offline Caching Strategy
+## 7. PWA, Subpath Base-URL & Offline Caching Strategy
 
-- **App Shell Precache**: Workbox precaches only the lightweight app shell (`js`, `css`, `html`, `ico`, `png`, `svg`, `woff2`) with `globIgnores: ['slides/**', 'packs/**']` so initial SW install stays minimal (<500 KiB) and never eagerly downloads slide packs.
-- **Case Packs (`/packs/*.json`)**: On-demand `StaleWhileRevalidate` (`bpmate-packs-v1`, max 24 entries, 30-day TTL) plus explicit per-category offline prefetching (`cacheCategoryPackOffline`).
-- **Slide Images (`/slides/*`)**: On-demand `CacheFirst` (`bpmate-slides-v1`, max 500 entries, 90-day TTL) for fast zero-revalidation offline viewing of immutable WebP slides.
-- **Darkroom Startup**: `index.html`, `src/index.css`, and manifest (`theme_color: #121316`, `background_color: #121316`, `display: standalone`) match the neutral darkroom canvas to eliminate startup flash.
+- **Base-Path Normalization (`vite.config.ts`)**: `normalizeBasePath(process.env.VITE_BASE_PATH)` normalizes any configured base path to start and end with `/` (defaulting to `'/'`). Vite `base`, `VitePWA` `scope`, `manifest.start_url`, `manifest.scope`, `manifest.icons[].src`, `workbox.navigateFallback`, and `index.html` (`%BASE_URL%icons/icon.svg` and `%BASE_URL%icons/icon-192.png`) all derive from this normalized base path so root hosts (`/`) and GitHub Pages subpaths (`/bpmate/`) work identically.
+- **Runtime Subpath Asset Resolution**: `src/storage/packLoader.ts` resolves `/packs/<category>.json` and `/slides/...` paths against `import.meta.env.BASE_URL` (or an explicit `baseUrl` override) via `normalizeBaseUrl` and `resolvePackAssetUrl` with zero double slashes.
+- **App Shell Precache**: Workbox precaches only the lightweight app shell (`js`, `css`, `html`, `ico`, `png`, `svg`, `woff2`, `includeManifestIcons: false`) with `globIgnores: ['slides/**', 'packs/**']` and `navigateFallbackDenylist: [/\/(?:packs|slides)\//i]` so initial SW install stays minimal (<500 KiB) and never eagerly downloads slide packs.
+- **Case Packs (`/packs/*.json`)**: On-demand `StaleWhileRevalidate` (`bpmate-packs-v1`, max 24 entries, 30-day TTL, matching `/\/packs\/[^/?#]+\.json(?:[?#].*)?$/i` at both `/` and `/bpmate/`) plus explicit per-category offline prefetching (`cacheCategoryPackOffline`).
+- **Slide Images (`/slides/*`)**: On-demand `CacheFirst` (`bpmate-slides-v1`, max 500 entries, 90-day TTL, matching `/\/slides\/.+\.(?:webp|jpe?g|png)(?:[?#].*)?$/i` at both `/` and `/bpmate/`) for fast zero-revalidation offline viewing of immutable WebP slides.
+- **Darkroom Startup**: `index.html`, `src/index.css`, and manifest (`theme_color: #121316`, `background_color: #121316`, `display: 'standalone'`) match the neutral darkroom canvas to eliminate startup flash.
 
 ## 8. Open-Access Procurement, Panel Splitting & Pack Validation Pipeline — Phase 2
 
@@ -116,3 +119,14 @@ Phase 2 provides repeatable offline-curatable procurement, multi-panel splitting
 3. **Security & Pedagogical Guardrails**: Enforces filename-to-category matching (`<category>.json`), globally unique case IDs across packs, spoiler-free `clinicalStem` (`hasDiagnosisSpoiler`, normalizing punctuation/hyphens/apostrophes, trailing parenthetical acronyms, and short-acronym boundaries), and traversal-safe `/slides/...` asset resolution (`resolveSafeLocalSlidePath` + symlink `realpathSync` containment verifying both `public/slides` and slide files stay strictly within `public/`).
 4. **Full-Catalog CI Enforcement**: CI runs `npm run validate:packs -- --require-all` on every PR and push to guarantee all 6 category packs remain populated, schema-valid, open-access licensed, and backed by verified WebP slide assets.
 
+## 9. Static Deployment Config — Phase 4
+
+BPMate ships zero-backend static artifacts (`dist/`) supporting both root-domain and subpath origins:
+
+1. **GitHub Pages (`.github/workflows/deploy.yml`)**:
+   - Triggers on `push` to `main` and manual `workflow_dispatch` under `concurrency: pages` with `contents: read`, `pages: write`, and `id-token: write` permissions.
+   - Runs `npm ci`, `npm run typecheck`, `npm run validate:packs -- --require-all`, and `VITE_BASE_PATH=/bpmate/ npm run build`.
+   - Audits `dist/sw.js` `precacheAndRoute` entries to verify zero `slides/` or `packs/` files are precached, then uploads `dist/` with `actions/upload-pages-artifact@v3` and deploys via `actions/deploy-pages@v4`.
+2. **Cloudflare Pages & Root Static Hosts (`public/_headers`)**:
+   - Build with `npm run build` (`VITE_BASE_PATH=/`, output directory `dist`).
+   - `public/_headers` is copied into `dist/_headers` and configures `public, max-age=31536000, immutable` for `/slides/*` and `/assets/*`, `no-cache` for `/sw.js`, `/registerSW.js`, and `/manifest.webmanifest`, `stale-while-revalidate` for `/packs/*`, and baseline security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`).

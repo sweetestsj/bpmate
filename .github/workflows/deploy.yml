@@ -1,0 +1,82 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Static PWA Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Validate Packs
+        run: npm run validate:packs -- --require-all
+
+      - name: Build GitHub Pages Bundle
+        run: VITE_BASE_PATH=/bpmate/ npm run build
+
+      - name: Verify SW Precache Excludes Slides and Packs
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const sw = fs.readFileSync('dist/sw.js', 'utf8');
+            const match = sw.match(/precacheAndRoute\(\s*(\[[\s\S]*?\])/);
+            if (!match) {
+              console.error('Missing precacheAndRoute manifest in dist/sw.js');
+              process.exit(1);
+            }
+            const urls = [...match[1].matchAll(/url:\s*[\"']([^\"']+)[\"']/g)].map((m) => m[1]);
+            const bad = urls.filter((u) => u.includes('slides/') || u.includes('packs/'));
+            if (urls.length === 0 || urls.length >= 50 || bad.length > 0) {
+              console.error('Unexpected SW precache entries:', { count: urls.length, bad });
+              process.exit(1);
+            }
+            console.log('Verified lightweight SW precache entries:', urls.length);
+          "
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
