@@ -1,0 +1,66 @@
+# BPMate Architecture
+
+BPMate is an offline-capable, mobile-first Progressive Web App (PWA) designed as a slide-first visual sign-out trainer for breast pathology fellows.
+
+## 1. Stack & Build Architecture
+
+- **Framework**: React 19 + TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
+- **Bundler**: Vite 6 (`@vitejs/plugin-react`)
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) with Neutral Darkroom palette (`#121316` canvas, `#1A1C20` cards, `#E5E7EB` foreground)
+- **Offline PWA**: `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`, `display: 'standalone'`)
+- **Testing**: Vitest (`tests/unit/`, `tests/runtime/`, and upcoming `tests/integration/`)
+
+## 2. Pure Core, Thin Shell Layering
+
+BPMate strictly separates deterministic domain logic from browser, storage, network, and DOM side effects:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ Thin UI Shell (src/ui/, src/App.tsx) — Phase 1C          │
+│ - Neutral Darkroom UI, pointer gestures, ladder drawer   │
+├──────────────────────────────────────────────────────────┤
+│ Thin Storage & Cache Shell (src/storage/) — Phase 1B     │
+│ - IndexedDB + in-memory fallback, BroadcastChannel sync  │
+│ - On-demand pack loader + Cache API prefetch + gen++     │
+├──────────────────────────────────────────────────────────┤
+│ Pure Domain Core (src/core/) — Phase 1A                  │
+│ - ES2022 only: NO DOM, NO fetch, NO storage, NO timers   │
+│ - Deterministic, <1 ms execution, fail-closed contracts  │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Boundary Enforcement
+The pure-core boundary is enforced at three independent layers:
+1. **TypeScript (`tsconfig.core.json`)**: Compiles `src/core/**/*` with `"lib": ["ES2022"]` and `"types": []` so any accidental reference to `window`, `document`, `fetch`, `indexedDB`, `localStorage`, or Node globals fails `npm run typecheck`.
+2. **ESLint (`eslint.config.js`)**: Applies `no-restricted-globals`, `no-restricted-properties` (forbidding `Date.now` and `Math.random`), and `no-restricted-imports` to `src/core/**/*.ts`.
+3. **Runtime Smoke Test (`tests/runtime/core-isolation.test.ts`)**: Imports `src/core/index.ts` in a clean environment and audits `src/core/` sources to verify zero browser/storage/network imports and verify Vite production build + PWA manifest output.
+
+## 3. Pure Domain Core (`src/core/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `src/core/types.ts` | Canonical domain types (`CategoryId`, `CATEGORIES`, `PathologyCase`, `CategoryPack`, `HeSlide`, `IhcSlide`, `CaseProgress`, `AppSettings`, `ProgressState`, `ValidationResult<T>`). |
+| `src/core/schema.ts` | Fail-closed runtime validators (`validateCase`, `validateCategoryPack`, `validateProgressBackup`, `isAllowedOpenLicense`). Never throws on `null`, `undefined`, primitives, cyclic objects, hostile getters, or prototype-pollution keys. Enforces open-access licenses (`CC0`, `CC-BY`, `CC-BY-SA`, `Public Domain`), valid slide URLs, positive dimensions, and non-empty `heSlides`. |
+| `src/core/ladder.ts` | Pure 5-step Sign-Out Ladder state machine (`0` Slide Only → `1` Architecture Clue → `2` Cytology Clue → `3` Order IHC → `4` Sign-Out Diagnosis & Pearls). Guarantees `isIhcVisible(state)` is strictly `false` for steps `0..2` and `true` for steps `3..4`, and `isDiagnosisVisible(state)` is strictly `step === 4`. |
+| `src/core/navigation.ts` | Pure deterministic case sorting (`order`, then ASCII `id`), difficulty filtering (`core`, `consult`, `all`), `getCategoryProgressSummary`, wrap-around `getNextCaseIndex`, and non-intrusive `buildReviewQueue` (`review-again` prioritized before `needed-hints`, ordered deterministically). |
+| `src/core/progress.ts` | Pure state reducer (`createInitialProgressState`, `recordCaseOutcome`, `updateSettings`), symmetric per-case Last-Write-Wins `mergeProgressStates` for cross-tab sync, legacy v0 migration (`migrateProgressState`), deterministic `serializeProgressBackup`, and fail-closed `parseProgressBackup`. |
+| `src/core/generation.ts` | Monotonic generation guard (`createGenerationGuard`) providing `{ next, isCurrent, current, invalidate }` to cancel stale async storage/network/cache-hit commits. |
+| `src/core/viewport.ts` | Pure pinch-to-zoom and pan clamping (`MIN_SCALE = 1`, `MAX_SCALE = 6`), focal-point `zoomAtPoint`, `panBy`, `doubleTapToggle`, and idempotent `transformSignature`. Handles `NaN`, `Infinity`, `-0`, and zero-size viewports fail-closed. |
+| `src/core/index.ts` | Public barrel export for `src/core/`. |
+
+## 4. Fellowship Categories & Data Contracts
+
+Cases are grouped into 6 modular JSON packs served under `/packs/<slug>.json`:
+1. `mimics` — Benign Mimics of Malignancy (`/packs/mimics.json`)
+2. `intraductal-lobular` — Intraductal & Lobular Proliferations (`/packs/intraductal-lobular.json`)
+3. `papillary` — Papillary Lesions (`/packs/papillary.json`)
+4. `invasive-special` — Invasive & Special Types (`/packs/invasive-special.json`)
+5. `fibroepithelial-spindle` — Fibroepithelial & Spindle Cell Lesions (`/packs/fibroepithelial-spindle.json`)
+6. `biomarkers-other` — Biomarkers & Other Entities (`/packs/biomarkers-other.json`)
+
+## 5. PWA & Offline Caching Strategy
+
+- **App Shell Precache**: Workbox precaches built HTML, JS, CSS, SVG, PNG, WebP, and font assets.
+- **Case Packs (`/packs/*.json`)**: `StaleWhileRevalidate` (`bpmate-packs-v1`, max 24 entries, 30-day TTL) for instant offline availability with background freshness updates.
+- **Slide Images (`/slides/*`)**: `CacheFirst` (`bpmate-slides-v1`, max 500 entries, 90-day TTL) for fast zero-revalidation offline viewing of immutable WebP slides.
+- **Darkroom Startup**: `index.html`, `src/index.css`, and manifest (`theme_color: #121316`, `background_color: #121316`, `display: standalone`) match the neutral darkroom canvas to eliminate startup flash.
