@@ -6,11 +6,41 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export function normalizeBasePath(rawBase?: string): string {
   const trimmed = rawBase?.trim() ?? '';
-  if (!trimmed || trimmed === '/') {
+  if (!trimmed) {
     return '/';
   }
-  const stripped = trimmed.replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
-  return stripped ? `/${stripped}/` : '/';
+
+  // Fail closed to '/' on URL schemes/colons, queries, hashes, backslashes, or internal whitespace
+  if (
+    trimmed.includes('://') ||
+    trimmed.includes(':') ||
+    trimmed.includes('?') ||
+    trimmed.includes('#') ||
+    trimmed.includes('\\') ||
+    /[\s\0]/.test(trimmed)
+  ) {
+    return '/';
+  }
+
+  const rawSegments = trimmed.split('/').filter((segment) => segment.length > 0);
+  const cleanSegments: string[] = [];
+  for (const segment of rawSegments) {
+    if (segment === '.') {
+      continue;
+    }
+    const lower = segment.toLowerCase();
+    if (
+      segment === '..' ||
+      lower.includes('%2e') ||
+      lower.includes('%2f') ||
+      lower.includes('%5c')
+    ) {
+      return '/';
+    }
+    cleanSegments.push(segment);
+  }
+
+  return cleanSegments.length > 0 ? `/${cleanSegments.join('/')}/` : '/';
 }
 
 const base = normalizeBasePath(process.env.VITE_BASE_PATH);

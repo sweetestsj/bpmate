@@ -52,7 +52,7 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
   - Runs an end-to-end real-process pipeline round-trip: generates a 1220×1220 2×2 composite PNG → splits via `python3 scripts/pipeline/split_panels.py --grid 2x2 --crop-corner-pct 0.08` → optimizes all 4 panels to WebP via `python3 scripts/pipeline/optimize_slide.py` → verifies a real `CategoryPack` JSON via `tsx scripts/validate-packs.ts`, then confirms corrupted WebP bytes fail non-zero.
   - Verifies `.github/workflows/ci.yml` installs `scripts/pipeline/requirements.txt` and executes `npm run test:pipeline` and `npm run validate:packs -- --require-all`.
 - `tests/runtime/pwa-deploy.test.ts`:
-  - Tests `normalizeBasePath` across edge inputs (`undefined`, empty string, `'/'`, `'bpmate'`, `'/bpmate'`, `'//org/bpmate///'`).
+  - Tests `normalizeBasePath` across valid, dot-segment (`'.'`, `'./'`, `'./bpmate/'`), and fail-closed adversarial inputs (`'../'`, `'../bpmate/'`, `'https://evil.com/bpmate/'`, `'bpmate?v=1'`, `'bpmate#frag'`, `'\\bpmate'`, `'%2e%2e/bpmate/'`).
   - Executes two real production Vite + `VitePWA` builds (`VITE_BASE_PATH=/` and `VITE_BASE_PATH=/bpmate/`) into isolated temporary output directories and verifies:
     - `dist/manifest.webmanifest` neutral darkroom colors (`#121316`), `display: 'standalone'`, base-specific `start_url` and `scope`, and physical existence of every referenced icon inside `dist/`.
     - `dist/index.html`, `dist/registerSW.js`, and `dist/_headers` subpath links and caching/security rules.

@@ -196,17 +196,36 @@ function collectWebpFiles(dir: string, rootDir: string): string[] {
 }
 
 describe('Tier 3 real-runtime verification: production PWA builds, subpath deploy & offline caching', () => {
-  it('normalizes VITE_BASE_PATH consistently to leading and trailing slashes', () => {
+  it('normalizes VITE_BASE_PATH consistently and fails closed on traversal, schemes, queries, hashes, and backslashes', () => {
     expect(normalizeBasePath(undefined)).toBe('/');
     expect(normalizeBasePath('')).toBe('/');
     expect(normalizeBasePath('   ')).toBe('/');
     expect(normalizeBasePath('/')).toBe('/');
     expect(normalizeBasePath('///')).toBe('/');
+    expect(normalizeBasePath('./')).toBe('/');
+    expect(normalizeBasePath('.')).toBe('/');
+    expect(normalizeBasePath('././')).toBe('/');
     expect(normalizeBasePath('bpmate')).toBe('/bpmate/');
     expect(normalizeBasePath('/bpmate')).toBe('/bpmate/');
     expect(normalizeBasePath('bpmate/')).toBe('/bpmate/');
     expect(normalizeBasePath('/bpmate/')).toBe('/bpmate/');
+    expect(normalizeBasePath('./bpmate/')).toBe('/bpmate/');
+    expect(normalizeBasePath('///bpmate///')).toBe('/bpmate/');
     expect(normalizeBasePath('//org/bpmate///')).toBe('/org/bpmate/');
+    expect(normalizeBasePath('./org/./bpmate/')).toBe('/org/bpmate/');
+
+    // Fail-closed cases must safely fall back to '/'
+    expect(normalizeBasePath('../')).toBe('/');
+    expect(normalizeBasePath('..')).toBe('/');
+    expect(normalizeBasePath('../bpmate/')).toBe('/');
+    expect(normalizeBasePath('bpmate/../evil')).toBe('/');
+    expect(normalizeBasePath('%2e%2e/bpmate/')).toBe('/');
+    expect(normalizeBasePath('https://evil.com/bpmate/')).toBe('/');
+    expect(normalizeBasePath('javascript:alert(1)')).toBe('/');
+    expect(normalizeBasePath('bpmate?v=1')).toBe('/');
+    expect(normalizeBasePath('bpmate#frag')).toBe('/');
+    expect(normalizeBasePath('\\bpmate')).toBe('/');
+    expect(normalizeBasePath('bpmate\\sub')).toBe('/');
   });
 
   it(
@@ -284,6 +303,8 @@ describe('Tier 3 real-runtime verification: production PWA builds, subpath deplo
 
         // 3. Verify dist/_headers exists for Cloudflare Pages / static hosting
         const headersFile = fs.readFileSync(path.join(outDir, '_headers'), 'utf8');
+        expect(headersFile).toMatch(/^\/\n\s+Cache-Control:/m);
+        expect(headersFile).toContain('/index.html');
         expect(headersFile).toContain('/slides/*');
         expect(headersFile).toContain('/assets/*');
         expect(headersFile).toContain('immutable');
