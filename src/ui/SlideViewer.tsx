@@ -14,6 +14,7 @@ import {
   clampTransform,
   createViewportTransform,
   doubleTapToggle,
+  isViewportZoomed,
   panBy,
   transformSignature,
   zoomAtPoint,
@@ -70,11 +71,10 @@ function createLocalZoomStore(): LocalZoomStore {
       };
     },
     setScale: (nextScale: number) => {
-      const rounded = Number(nextScale.toFixed(2));
-      if (scale === rounded) {
+      if (scale === nextScale) {
         return;
       }
-      scale = rounded;
+      scale = nextScale;
       for (const listener of [...listeners]) {
         listener();
       }
@@ -165,7 +165,7 @@ export function SlideViewer({
   const canInteractWithImage = Boolean(
     currentSlide && !hasImageError && emptyReason === null,
   );
-  const isZoomed = canInteractWithImage && displayScale > MIN_SCALE + 0.001;
+  const isZoomed = canInteractWithImage && isViewportZoomed(displayScale);
   const showAttribution = Boolean(currentSlide && attributionOpenKey === slideStageKey);
 
   const clearActivePointers = useCallback(() => {
@@ -486,29 +486,30 @@ export function SlideViewer({
         const pts = [...activePointersRef.current.values()];
         const p1 = pts[0];
         const p2 = pts[1];
-        if (p1 && p2) {
-          const geom = getPinchGeometry(p1, p2);
-          if (geom && geom.distance >= 4) {
-            const prevDist = pinchDistanceRef.current;
-            const prevMid = pinchMidpointRef.current;
-            if (prevDist && prevDist >= 4 && prevMid) {
-              const viewport = getViewportSize();
-              const current = transformRef.current;
-              const ratio = geom.distance / prevDist;
-              const midDx = geom.midpoint.x - prevMid.x;
-              const midDy = geom.midpoint.y - prevMid.y;
-              const zoomed = zoomAtPoint(
-                current,
-                current.scale * ratio,
-                geom.midpoint,
-                viewport,
-              );
-              const pannedAndZoomed = panBy(zoomed, midDx, midDy, viewport);
-              applyTransform(pannedAndZoomed);
-            }
-            pinchDistanceRef.current = geom.distance;
-            pinchMidpointRef.current = geom.midpoint;
+        const geom = p1 && p2 ? getPinchGeometry(p1, p2) : null;
+        if (geom && geom.distance >= 4) {
+          const prevDist = pinchDistanceRef.current;
+          const prevMid = pinchMidpointRef.current;
+          if (prevDist && prevDist >= 4 && prevMid) {
+            const viewport = getViewportSize();
+            const current = transformRef.current;
+            const ratio = geom.distance / prevDist;
+            const midDx = geom.midpoint.x - prevMid.x;
+            const midDy = geom.midpoint.y - prevMid.y;
+            const zoomed = zoomAtPoint(
+              current,
+              current.scale * ratio,
+              prevMid,
+              viewport,
+            );
+            const pannedAndZoomed = panBy(zoomed, midDx, midDy, viewport);
+            applyTransform(pannedAndZoomed);
           }
+          pinchDistanceRef.current = geom.distance;
+          pinchMidpointRef.current = geom.midpoint;
+        } else {
+          pinchDistanceRef.current = null;
+          pinchMidpointRef.current = null;
         }
         return;
       }
@@ -529,7 +530,7 @@ export function SlideViewer({
           }
         }
 
-        if (transformRef.current.scale > MIN_SCALE + 0.001) {
+        if (isViewportZoomed(transformRef.current.scale)) {
           const panned = panBy(transformRef.current, dx, dy, getViewportSize());
           applyTransform(panned);
         }
@@ -569,6 +570,9 @@ export function SlideViewer({
         if (geom && geom.distance >= 4) {
           pinchDistanceRef.current = geom.distance;
           pinchMidpointRef.current = geom.midpoint;
+        } else {
+          pinchDistanceRef.current = null;
+          pinchMidpointRef.current = null;
         }
         return;
       }
@@ -603,7 +607,7 @@ export function SlideViewer({
         const totalDy = tracker.lastY - tracker.startY;
 
         if (
-          transformRef.current.scale <= MIN_SCALE + 0.001 &&
+          !isViewportZoomed(transformRef.current.scale) &&
           Math.abs(totalDx) >= SWIPE_THRESHOLD_PX &&
           Math.abs(totalDx) > Math.abs(totalDy) * 1.5
         ) {

@@ -38,16 +38,24 @@ export function SignOutLadder({
   >(null);
 
   const ihcVisible = activeCase !== null && isIhcVisible(ladder);
+  const diagnosisVisible = activeCase !== null && isDiagnosisVisible(ladder);
   const prevIhcVisibleRef = useRef(ihcVisible);
+  const prevDiagnosisVisibleRef = useRef(diagnosisVisible);
   const ihcSectionRef = useRef<HTMLDivElement | null>(null);
+  const diagnosisSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const becameVisible = !prevIhcVisibleRef.current && ihcVisible;
+    const ihcBecameVisible = !prevIhcVisibleRef.current && ihcVisible;
+    const diagnosisBecameVisible = !prevDiagnosisVisibleRef.current && diagnosisVisible;
     prevIhcVisibleRef.current = ihcVisible;
-    if (becameVisible && activeCase && activeCase.ihcSlides.length > 0) {
+    prevDiagnosisVisibleRef.current = diagnosisVisible;
+
+    if (diagnosisBecameVisible) {
+      diagnosisSectionRef.current?.scrollIntoView?.({ block: 'nearest' });
+    } else if (ihcBecameVisible && activeCase && activeCase.ihcSlides.length > 0) {
       ihcSectionRef.current?.scrollIntoView?.({ block: 'nearest' });
     }
-  }, [activeCase, ihcVisible]);
+  }, [activeCase, ihcVisible, diagnosisVisible]);
 
   if (!activeCase) {
     return (
@@ -62,7 +70,6 @@ export function SignOutLadder({
     );
   }
 
-  const diagnosisVisible = isDiagnosisVisible(ladder);
   const showIhcInterpretation =
     diagnosisVisible || revealedInterpretationCaseId === activeCase.id;
   const activeIhcSlide = ihcVisible
@@ -331,7 +338,10 @@ export function SignOutLadder({
         </div>
 
         {/* Step 4: Sign-Out Diagnosis & Pearls (STRICT INVARIANT: absent before Step 4) */}
-        <div className="rounded-lg border border-[#2A2D34] bg-[#1A1C20]">
+        <div
+          ref={diagnosisSectionRef}
+          className="scroll-mt-14 rounded-lg border border-[#2A2D34] bg-[#1A1C20]"
+        >
           <button
             type="button"
             onClick={() => onUnlockStep(4)}

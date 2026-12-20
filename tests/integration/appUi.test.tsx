@@ -1836,4 +1836,330 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     store.dispose();
     loader.dispose();
   });
+
+  it('locks pinch+pan focal anchor on prevMid, shares isViewportZoomed at 1.008, and clears stale pinch refs below 4px (QA #2, #3, #4)', async () => {
+    const parseTransform = (raw: string): { x: number; y: number; scale: number } => {
+      const match = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0(?:px)?\)\s*scale\(([-\d.]+)\)/.exec(
+        raw,
+      );
+      expect(match, `Expected translate3d/scale transform, got "${raw}"`).not.toBeNull();
+      return {
+        x: Number(match![1]),
+        y: Number(match![2]),
+        scale: Number(match![3]),
+      };
+    };
+
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img')).toBeInTheDocument();
+    });
+
+    const viewport = screen.getByTestId('slide-viewport');
+    const stageEl = screen.getByTestId('slide-transform-layer');
+
+    // QA #2: Exact 2-finger pinch+pan focal-point anchor lock (0.00px drift, pivoting on prevMid)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const t0 = parseTransform(stageEl.style.transform);
+    expect(t0.scale).toBeCloseTo(2.25, 3);
+
+    fireEvent.pointerDown(viewport, {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 100,
+      clientY: 150,
+    });
+    fireEvent.pointerDown(viewport, {
+      pointerId: 2,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 160,
+      clientY: 150,
+    });
+    // prevMid = (130, 150), dist = 60 -> world anchor under prevMid
+    const anchorX = (130 - t0.x) / t0.scale;
+    const anchorY = (150 - t0.y) / t0.scale;
+
+    // Move pointer 2 to (220, 150): newMid = (160, 150), midDx = +30, dist = 120 (ratio = 2.0)
+    fireEvent.pointerMove(viewport, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 220,
+      clientY: 150,
+    });
+    const t1 = parseTransform(stageEl.style.transform);
+    expect(t1.scale).toBeCloseTo(4.5, 3);
+    // Anchor under prevMid must sit strictly at newMid (160, 150) — zero drift!
+    expect(anchorX * t1.scale + t1.x).toBeCloseTo(160, 1);
+    expect(anchorY * t1.scale + t1.y).toBeCloseTo(150, 1);
+
+    fireEvent.pointerUp(viewport, { pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(viewport, { pointerId: 2, pointerType: 'touch' });
+
+    // QA #4: Pinch distance dipping < 4px clears stale pinch refs (no jump on reopen)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const beforeTinyPinch = parseTransform(stageEl.style.transform);
+    expect(beforeTinyPinch.scale).toBeCloseTo(1.5, 3);
+
+    fireEvent.pointerDown(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 160,
+      clientY: 150,
+    });
+    fireEvent.pointerDown(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 240,
+      clientY: 150,
+    });
+    // Pinch together to 2px (< 4px), slide both 60px right while < 4px, then reopen to 80px
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 199,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 201,
+      clientY: 150,
+    });
+    const atTinyDist = parseTransform(stageEl.style.transform);
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 259,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 261,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 220,
+      clientY: 150,
+    });
+    const afterReopen = parseTransform(stageEl.style.transform);
+    // Reopening from < 4px must re-baseline without jumping scale or pan
+    expect(afterReopen.scale).toBeCloseTo(atTinyDist.scale, 3);
+    expect(afterReopen.x).toBeCloseTo(atTinyDist.x, 1);
+    expect(afterReopen.y).toBeCloseTo(atTinyDist.y, 1);
+
+    // 3 -> 2 finger lift where remaining 2 pointers are < 4px apart clears stale refs too
+    fireEvent.pointerDown(viewport, {
+      pointerId: 12,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 300,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 260,
+      clientY: 150,
+    });
+    fireEvent.pointerUp(viewport, { pointerId: 12, pointerType: 'touch' });
+    // Remaining pointers (10 at 260, 11 at 261) are 1px apart (< 4px); reopen must not jump
+    const beforeReopen32 = parseTransform(stageEl.style.transform);
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 150,
+    });
+    const afterReopen32 = parseTransform(stageEl.style.transform);
+    expect(afterReopen32.scale).toBeCloseTo(beforeReopen32.scale, 3);
+    expect(afterReopen32.x).toBeCloseTo(beforeReopen32.x, 1);
+    expect(afterReopen32.y).toBeCloseTo(beforeReopen32.y, 1);
+
+    fireEvent.pointerUp(viewport, { pointerId: 10, pointerType: 'touch' });
+    fireEvent.pointerUp(viewport, { pointerId: 11, pointerType: 'touch' });
+
+    // QA #3: Unified zoomed threshold at scale = 1.008 (in (1.001, 1.01])
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    fireEvent.pointerDown(viewport, {
+      pointerId: 20,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 150,
+    });
+    fireEvent.pointerDown(viewport, {
+      pointerId: 21,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 300,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 21,
+      pointerType: 'touch',
+      clientX: 300.8,
+      clientY: 150,
+    });
+    fireEvent.pointerUp(viewport, { pointerId: 20, pointerType: 'touch' });
+    fireEvent.pointerUp(viewport, { pointerId: 21, pointerType: 'touch' });
+
+    expect(parseTransform(stageEl.style.transform).scale).toBeCloseTo(1.008, 3);
+    expect(screen.queryByTestId('zoom-pan-hint')).not.toBeInTheDocument();
+    expect(viewport).toHaveClass('cursor-zoom-in');
+    expect(viewport).not.toHaveClass('cursor-grab');
+
+    // Double-click at 1.008 zooms IN to 2.5x (agrees with hint, cursor, and isViewportZoomed)
+    fireEvent.doubleClick(viewport, { clientX: 200, clientY: 150 });
+    expect(parseTransform(stageEl.style.transform).scale).toBeCloseTo(2.5, 2);
+
+    // Repeat at 1.008 and verify 1x horizontal swipe still switches Low -> Medium
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    fireEvent.pointerDown(viewport, {
+      pointerId: 22,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 150,
+    });
+    fireEvent.pointerDown(viewport, {
+      pointerId: 23,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 300,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 23,
+      pointerType: 'touch',
+      clientX: 300.8,
+      clientY: 150,
+    });
+    fireEvent.pointerUp(viewport, { pointerId: 22, pointerType: 'touch' });
+    fireEvent.pointerUp(viewport, { pointerId: 23, pointerType: 'touch' });
+
+    expect((screen.getByRole('img') as HTMLImageElement).getAttribute('src')).toBe(
+      '/slides/pap-01-low.webp',
+    );
+    fireEvent.pointerDown(viewport, {
+      pointerId: 24,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 300,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 24,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 150,
+    });
+    fireEvent.pointerUp(viewport, {
+      pointerId: 24,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 150,
+    });
+    expect((screen.getByRole('img') as HTMLImageElement).getAttribute('src')).toBe(
+      '/slides/pap-01-med.webp',
+    );
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('scrolls Step 4 (not Step 3) into view on direct 0->4 and sequential 3->4 unlocks (QA #1)', async () => {
+    const scrolledTargets: HTMLElement[] = [];
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoViewSpy(this: Element) {
+      if (this instanceof HTMLElement) {
+        scrolledTargets.push(this);
+      }
+    };
+
+    try {
+      const idb = new IDBFactory();
+      const store = createProgressStore({
+        indexedDB: idb,
+        createBroadcastChannel: null,
+      });
+      await store.hydrate();
+      await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+      const loader = createPackLoader({
+        fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+        caches: createInMemoryCacheStorage(),
+        baseUrl: '/',
+      });
+
+      render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
+      });
+
+      // Direct 0 -> 4 jump on a case WITH ihcSlides: must scroll Step 4, NEVER Step 3
+      scrolledTargets.length = 0;
+      fireEvent.click(screen.getByRole('button', { name: /Sign-Out Diagnosis/i }));
+      expect(scrolledTargets).toHaveLength(1);
+      expect(scrolledTargets[0]).toContainElement(
+        screen.getByTestId('ladder-diagnosis-panel'),
+      );
+      expect(scrolledTargets[0]).not.toContainElement(
+        screen.getByTestId('ladder-ihc-panel'),
+      );
+
+      // Navigate to case 2 (also has ihcSlides): sequential 0 -> 3 scrolls Step 3, then 3 -> 4 scrolls Step 4
+      fireEvent.click(screen.getByRole('button', { name: 'Next case' }));
+      await waitFor(() => {
+        expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
+      });
+
+      scrolledTargets.length = 0;
+      fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
+      expect(scrolledTargets).toHaveLength(1);
+      expect(scrolledTargets[0]).toContainElement(
+        screen.getByTestId('ladder-ihc-panel'),
+      );
+
+      scrolledTargets.length = 0;
+      fireEvent.click(screen.getByRole('button', { name: /Sign-Out Diagnosis/i }));
+      expect(scrolledTargets).toHaveLength(1);
+      expect(scrolledTargets[0]).toContainElement(
+        screen.getByTestId('ladder-diagnosis-panel'),
+      );
+
+      store.dispose();
+      loader.dispose();
+    } finally {
+      if (origScrollIntoView) {
+        Element.prototype.scrollIntoView = origScrollIntoView;
+      } else {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    }
+  });
 });

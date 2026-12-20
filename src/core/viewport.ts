@@ -1,6 +1,11 @@
 export const MIN_SCALE = 1;
 export const MAX_SCALE = 6;
 export const DEFAULT_DOUBLE_TAP_SCALE = 2.5;
+export const ZOOMED_EPSILON = 0.01;
+
+export function isViewportZoomed(scale: number): boolean {
+  return Number.isFinite(scale) && scale > MIN_SCALE + ZOOMED_EPSILON;
+}
 
 export interface ViewportTransform {
   scale: number;
@@ -154,7 +159,7 @@ export function doubleTapToggle(
   }
 
   const current = clampTransform(transform, viewport);
-  if (current.scale > MIN_SCALE + 0.01) {
+  if (isViewportZoomed(current.scale)) {
     return createViewportTransform();
   }
 

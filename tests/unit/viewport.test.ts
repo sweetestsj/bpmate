@@ -4,9 +4,11 @@ import {
   IDENTITY_TRANSFORM,
   MAX_SCALE,
   MIN_SCALE,
+  ZOOMED_EPSILON,
   clampTransform,
   createViewportTransform,
   doubleTapToggle,
+  isViewportZoomed,
   panBy,
   transformSignature,
   zoomAtPoint,
@@ -125,5 +127,36 @@ describe('viewport pinch-zoom & pan math', () => {
       VIEWPORT,
     );
     expect(badPan).toEqual({ scale: 2, x: -100, y: -50 });
+  });
+
+  it('shares ZOOMED_EPSILON via isViewportZoomed consistently with doubleTapToggle', () => {
+    expect(ZOOMED_EPSILON).toBe(0.01);
+    expect(isViewportZoomed(MIN_SCALE)).toBe(false);
+    expect(isViewportZoomed(1.004)).toBe(false);
+    expect(isViewportZoomed(1.008)).toBe(false);
+    expect(isViewportZoomed(1.01)).toBe(false);
+    expect(isViewportZoomed(1.0101)).toBe(true);
+    expect(isViewportZoomed(2.5)).toBe(true);
+    expect(isViewportZoomed(MAX_SCALE)).toBe(true);
+    expect(isViewportZoomed(0.5)).toBe(false);
+    expect(isViewportZoomed(Number.NaN)).toBe(false);
+    expect(isViewportZoomed(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(isViewportZoomed(Number.NEGATIVE_INFINITY)).toBe(false);
+
+    // At 1.008 (not zoomed), doubleTapToggle zooms IN to DEFAULT_DOUBLE_TAP_SCALE
+    const subThreshold = doubleTapToggle(
+      { scale: 1.008, x: -1, y: -1 },
+      { x: 200, y: 150 },
+      VIEWPORT,
+    );
+    expect(subThreshold.scale).toBe(DEFAULT_DOUBLE_TAP_SCALE);
+
+    // At 1.011 (zoomed), doubleTapToggle resets to identity
+    const aboveThreshold = doubleTapToggle(
+      { scale: 1.011, x: -1, y: -1 },
+      { x: 200, y: 150 },
+      VIEWPORT,
+    );
+    expect(aboveThreshold).toEqual(IDENTITY_TRANSFORM);
   });
 });
