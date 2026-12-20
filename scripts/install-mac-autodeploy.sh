@@ -80,7 +80,7 @@ if [ ! -d "$REPO_DIR" ]; then
   echo "Error: repository directory not found at ${REPO_DIR}" >&2
   exit 1
 fi
-REPO_DIR="$(cd -- "$REPO_DIR" && pwd)"
+REPO_DIR="$(CDPATH='' cd -- "$REPO_DIR" && pwd)"
 DEPLOY_SCRIPT="${REPO_DIR%/}/scripts/mac-auto-deploy.sh"
 
 if [ ! -f "$DEPLOY_SCRIPT" ]; then
@@ -92,9 +92,13 @@ chmod +x "$DEPLOY_SCRIPT"
 mkdir -p "$LAUNCH_AGENTS_DIR" "$LOGS_DIR"
 
 TMP_PLIST=""
+BACKUP_PLIST=""
 cleanup() {
   if [ -n "$TMP_PLIST" ]; then
     rm -f "$TMP_PLIST" 2>/dev/null || true
+  fi
+  if [ -n "$BACKUP_PLIST" ]; then
+    rm -f "$BACKUP_PLIST" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
@@ -142,11 +146,31 @@ cat > "$TMP_PLIST" <<EOF
 </plist>
 EOF
 chmod 644 "$TMP_PLIST"
+
+if [ -f "$PLIST_PATH" ]; then
+  BACKUP_PLIST="$(mktemp "${LAUNCH_AGENTS_DIR%/}/${LABEL}.plist.bak.XXXXXX")"
+  cp -p "$PLIST_PATH" "$BACKUP_PLIST"
+fi
+
 mv -f "$TMP_PLIST" "$PLIST_PATH"
 TMP_PLIST=""
 
 "$LAUNCHCTL_BIN" bootout "$DOMAIN_TARGET" "$PLIST_PATH" 2>/dev/null || true
-"$LAUNCHCTL_BIN" bootstrap "$DOMAIN_TARGET" "$PLIST_PATH"
+if ! "$LAUNCHCTL_BIN" bootstrap "$DOMAIN_TARGET" "$PLIST_PATH"; then
+  if [ -n "$BACKUP_PLIST" ] && [ -f "$BACKUP_PLIST" ]; then
+    mv -f "$BACKUP_PLIST" "$PLIST_PATH"
+    BACKUP_PLIST=""
+    "$LAUNCHCTL_BIN" bootstrap "$DOMAIN_TARGET" "$PLIST_PATH" 2>/dev/null || true
+  else
+    rm -f "$PLIST_PATH"
+  fi
+  echo "Error: launchctl bootstrap failed for ${PLIST_PATH}" >&2
+  exit 1
+fi
+if [ -n "$BACKUP_PLIST" ]; then
+  rm -f "$BACKUP_PLIST"
+  BACKUP_PLIST=""
+fi
 
 echo "Installed ${LABEL}:"
 echo "  Plist:     ${PLIST_PATH}"

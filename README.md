@@ -121,10 +121,10 @@ Install the `com.bpmate.autodeploy` LaunchAgent to poll `origin/main` at login a
 cd ~/projects/bpmate && git pull && bash scripts/install-mac-autodeploy.sh
 ```
 
-- **What it runs**: `scripts/mac-auto-deploy.sh` sets a `launchd`-safe `PATH` (including `/opt/homebrew/bin` and `/usr/local/bin`), skips cleanly if the repo or Docker/Colima daemon is not ready yet (e.g., right after reboot), uses an atomic `mkdir` overlap lock with stale-PID recovery, stays quiet when `HEAD` already matches or leads `origin/main`, and on new commits runs `git pull --ff-only origin main` followed by `docker compose up -d --build --force-recreate --wait app`.
+- **What it runs**: `scripts/mac-auto-deploy.sh` prepends `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin` to `PATH` (with optional `BPMATE_PREPEND_PATH` override for shims/tests), skips cleanly if the repo or Docker/Colima daemon is not ready yet (e.g., right after reboot), uses a shared `/tmp/bpmate-autodeploy.lock` directory (matching `launchd` and interactive shells) with atomic `mkdir` locking and recovery-serialized `mv` stale-lock cleanup (including age-based recovery for missing/corrupt PID files), stays quiet when `HEAD` matches or leads `origin/main` with no pending deploy, resolves `FETCH_HEAD` first, records a `.git/bpmate-deploy-pending` marker so transient `docker compose` failures retry automatically on the next 60s tick, and runs `git pull --ff-only origin main` followed by `docker compose up -d --build --force-recreate --wait app`.
 - **Logs**: `~/Library/Logs/bpmate-autodeploy.log`
 - **Uninstall**: `bash ~/projects/bpmate/scripts/install-mac-autodeploy.sh --uninstall`
-- **Idempotent updates**: Re-running `bash scripts/install-mac-autodeploy.sh` safely replaces the plist via `launchctl bootout` and `launchctl bootstrap`.
+- **Idempotent updates**: Re-running `bash scripts/install-mac-autodeploy.sh` safely replaces the plist via `launchctl bootout` and `launchctl bootstrap` (rolling back to the previous plist or removing the new plist if `bootstrap` fails).
 
 ## Documentation
 
