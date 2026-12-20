@@ -92,7 +92,18 @@ A PR may be merged to `main` ONLY when all 5 gates are satisfied:
 
 ---
 
-## 6. Communication Rule
+## 6. Auto-Deploy, Auto-Merge & Live-Verification Discipline
+
+1. **Local Verification First**: Before pushing or opening a PR, execute the relevant local checks cleanly (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:pipeline`, `npm run validate:packs -- --require-all`, `npm run build`, and `bash -n` on any modified shell scripts).
+2. **PR, CI Watch & Auto-Squash-Merge via Merger**: Push strictly to `issue-<n>-<slug>`, open a non-draft PR with `Closes #<n>`, watch GitHub Actions CI to green on the latest commit, and let the Merger squash-merge only once **all 5 governance gates** (Section 5) are satisfied (never push directly to `main` and never self-merge without Reviewer + Adversarial QA approval).
+3. **Mandatory Post-Merge Live-Site Polling**: After a PR merges to `main`, poll the live deployed endpoint every **60 seconds** for up to **30 minutes** until the new build is active and verified:
+   - Confirm HTTP `200` on the health endpoint (`/healthz`) and homepage (`/bpmate/`).
+   - Confirm **change-specific proof** on the live endpoint (e.g., updated asset hash, header, pack content, or behavior directly tied to the merged change) before reporting completion.
+4. **Auto-Fix on Regression**: If live verification fails, times out without serving the healthy build, or surfaces a regression post-merge, immediately diagnose, open a targeted follow-up fix branch + PR through the same 5-gate workflow, and re-verify live — never leave `main` broken.
+
+---
+
+## 7. Communication Rule
 
 - Report results concisely with verifiable evidence: **branch name**, **PR URL**, **commit SHA(s)**, **files changed**, and **exact observed test/typecheck/build results**.
 - Never claim a command or check passed unless it was explicitly executed and observed after the final edit.

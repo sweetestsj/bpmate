@@ -113,6 +113,19 @@ tailscale funnel --bg --https=443 --set-path=/bpmate http://127.0.0.1:6270/bpmat
 tailscale funnel status
 ```
 
+### Automatic Deployments on macOS (`launchd`)
+
+Install the `com.bpmate.autodeploy` LaunchAgent to poll `origin/main` at login and every 60 seconds, fast-forward when new commits land, and rebuild/recreate the container automatically (`compose.yaml` binds the host port to `127.0.0.1:${BPMATE_PORT:-6270}:8080`, which is Colima SSH port-forwarding safe):
+
+```bash
+cd ~/projects/bpmate && git pull && bash scripts/install-mac-autodeploy.sh
+```
+
+- **What it runs**: `scripts/mac-auto-deploy.sh` prepends `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin` to `PATH` (with optional `BPMATE_PREPEND_PATH` override for shims/tests), skips cleanly if the repo or Docker/Colima daemon is not ready yet (e.g., right after reboot), uses a shared `/tmp/bpmate-autodeploy.lock` directory (matching `launchd` and interactive shells) with atomic `mkdir` locking and recovery-serialized `mv` stale-lock cleanup (including age-based recovery for missing/corrupt PID files), stays quiet when `HEAD` matches or leads `origin/main` with no pending deploy, resolves `FETCH_HEAD` first, records a `.git/bpmate-deploy-pending` marker so transient `docker compose` failures retry automatically on the next 60s tick, and runs `git pull --ff-only origin main` followed by `docker compose up -d --build --force-recreate --wait app`.
+- **Logs**: `~/Library/Logs/bpmate-autodeploy.log`
+- **Uninstall**: `bash ~/projects/bpmate/scripts/install-mac-autodeploy.sh --uninstall`
+- **Idempotent updates**: Re-running `bash scripts/install-mac-autodeploy.sh` safely replaces the plist via `launchctl bootout` and `launchctl bootstrap` (rolling back to the previous plist or removing the new plist if `bootstrap` fails).
+
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — Pure-core/thin-shell architecture, schemas, storage, UI, procurement pipeline, and PWA deployment config.
