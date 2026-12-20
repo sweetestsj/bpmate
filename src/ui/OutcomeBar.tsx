@@ -1,65 +1,60 @@
-import type { CaseOutcome } from '../core';
-
 export interface OutcomeBarProps {
   disabled: boolean;
-  currentOutcome: CaseOutcome;
-  onSelectOutcome: (status: Exclude<CaseOutcome, 'unseen'>) => void;
+  canNavigate: boolean;
+  isFlagged: boolean;
+  onPrevCase: () => void;
+  onToggleReviewFlag: () => void;
+  onNextCaseAndTrack: () => void;
 }
 
 export function OutcomeBar({
   disabled,
-  currentOutcome,
-  onSelectOutcome,
+  canNavigate,
+  isFlagged,
+  onPrevCase,
+  onToggleReviewFlag,
+  onNextCaseAndTrack,
 }: OutcomeBarProps) {
-  const buttons: ReadonlyArray<{
-    status: Exclude<CaseOutcome, 'unseen'>;
-    label: string;
-    activeClass: string;
-  }> = [
-    {
-      status: 'review-again',
-      label: 'Review Again',
-      activeClass: 'border-[#9CA3AF] bg-[#262930] text-[#E5E7EB]',
-    },
-    {
-      status: 'needed-hints',
-      label: 'Needed IHC/Hints',
-      activeClass: 'border-[#9CA3AF] bg-[#262930] text-[#E5E7EB]',
-    },
-    {
-      status: 'nailed-it',
-      label: 'Nailed It',
-      activeClass: 'border-[#E5E7EB] bg-[#E5E7EB] text-[#121316]',
-    },
-  ];
-
   return (
     <footer
-      aria-label="Case outcome actions"
+      aria-label="Case navigation and review"
       className="shrink-0 border-t border-[#2A2D34] bg-[#1A1C20] px-3 py-2 sm:px-4"
     >
       <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2">
-        {buttons.map((btn) => {
-          const isCurrent = currentOutcome === btn.status;
-          return (
-            <button
-              key={btn.status}
-              type="button"
-              disabled={disabled}
-              aria-pressed={isCurrent}
-              onClick={() => onSelectOutcome(btn.status)}
-              className={`inline-flex h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold tracking-tight transition-colors sm:text-sm disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5E7EB] ${
-                isCurrent
-                  ? btn.activeClass
-                  : btn.status === 'nailed-it'
-                    ? 'border-[#3B404A] bg-[#22252B] text-[#E5E7EB] hover:border-[#6B7280] hover:bg-[#2C3038]'
-                    : 'border-[#2A2D34] bg-[#121316] text-[#E5E7EB] hover:border-[#4B5563] hover:bg-[#22252B]'
-              }`}
-            >
-              {btn.label}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          disabled={disabled || !canNavigate}
+          aria-label="Previous case"
+          onClick={onPrevCase}
+          className="inline-flex h-10 items-center justify-center rounded-lg border border-[#2A2D34] bg-[#121316] px-2 text-xs font-semibold tracking-tight text-[#E5E7EB] transition-colors hover:border-[#4B5563] hover:bg-[#22252B] sm:text-sm disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5E7EB]"
+        >
+          ‹ Prev
+        </button>
+
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="Flag for review"
+          aria-pressed={isFlagged}
+          onClick={onToggleReviewFlag}
+          className={`inline-flex h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold tracking-tight transition-colors sm:text-sm disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5E7EB] ${
+            isFlagged
+              ? 'border-[#9CA3AF] bg-[#2C3038] text-[#E5E7EB] hover:bg-[#363B45]'
+              : 'border-[#2A2D34] bg-[#121316] text-[#E5E7EB] hover:border-[#4B5563] hover:bg-[#22252B]'
+          }`}
+        >
+          {isFlagged ? 'Flagged' : 'Review'}
+        </button>
+
+        <button
+          type="button"
+          disabled={disabled || !canNavigate}
+          aria-label="Next case"
+          onClick={onNextCaseAndTrack}
+          className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#E5E7EB] px-2 text-xs font-semibold tracking-tight text-[#121316] transition-colors hover:bg-white sm:text-sm disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5E7EB]"
+        >
+          Next ›
+        </button>
       </div>
     </footer>
   );

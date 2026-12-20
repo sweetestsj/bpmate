@@ -63,8 +63,7 @@ export function ReviewQueueModal({
               Manual Review Queue
             </h2>
             <p className="text-xs text-[#9CA3AF]">
-              Cases flagged Review Again or Needed IHC/Hints — never interrupts normal
-              progression.
+              Cases flagged for review — never interrupts normal progression.
             </p>
           </div>
           <button
@@ -85,8 +84,8 @@ export function ReviewQueueModal({
             >
               <p className="text-sm font-medium text-[#E5E7EB]">Review Queue is clear</p>
               <p className="mt-1 text-xs text-[#9CA3AF]">
-                Tap &ldquo;Review Again&rdquo; or &ldquo;Needed IHC/Hints&rdquo; on any
-                case to bookmark it here for focused review.
+                Tap &ldquo;Review&rdquo; on any case to bookmark it here for focused
+                review.
               </p>
             </div>
           ) : (

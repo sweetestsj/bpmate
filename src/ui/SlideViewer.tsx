@@ -88,6 +88,16 @@ const SWIPE_THRESHOLD_PX = 48;
 const DOUBLE_TAP_WINDOW_MS = 320;
 const DOUBLE_TAP_DISTANCE_PX = 36;
 
+interface TouchTrackState {
+  id: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  maxMovedSq: number;
+  fromPinch: boolean;
+}
+
 export function SlideViewer({
   heSlides,
   activeHeIndex,
@@ -126,6 +136,12 @@ export function SlideViewer({
     maxMovedSq: number;
     fromPinch?: boolean;
   } | null>(null);
+  const usingNativeTouchRef = useRef(false);
+  const touchTrackRef = useRef<TouchTrackState | null>(null);
+  const touchPinchDistanceRef = useRef<number | null>(null);
+  const touchPinchMidpointRef = useRef<ViewportPoint | null>(null);
+  const canInteractRef = useRef(false);
+  const handleCyclePowerRef = useRef<(direction: -1 | 1) => void>(() => {});
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const lastTouchDoubleTapTsRef = useRef<number>(-1000);
 
@@ -168,12 +184,20 @@ export function SlideViewer({
   const isZoomed = canInteractWithImage && isViewportZoomed(displayScale);
   const showAttribution = Boolean(currentSlide && attributionOpenKey === slideStageKey);
 
-  const clearActivePointers = useCallback(() => {
+  const clearPointerState = useCallback(() => {
     activePointersRef.current.clear();
     pinchDistanceRef.current = null;
     pinchMidpointRef.current = null;
     swipeTrackRef.current = null;
   }, []);
+
+  const clearActivePointers = useCallback(() => {
+    clearPointerState();
+    touchTrackRef.current = null;
+    touchPinchDistanceRef.current = null;
+    touchPinchMidpointRef.current = null;
+    usingNativeTouchRef.current = false;
+  }, [clearPointerState]);
 
   const getViewportSize = useCallback((): ViewportSize => {
     const el = viewportRef.current;
@@ -380,6 +404,288 @@ export function SlideViewer({
     [activeHeIndex, heSlides.length, onReturnToHe, onSelectHeIndex, showingIhc],
   );
 
+  // Keep latest interaction flag and power-cycling callback available to persistent native touch listeners
+  useLayoutEffect(() => {
+    canInteractRef.current = canInteractWithImage;
+    handleCyclePowerRef.current = handleCyclePower;
+  }, [canInteractWithImage, handleCyclePower]);
+
+  // Native { passive: false } Touch Event listeners reading live e.touches so Android Chrome never hijacks zoomed drags or leaks stale pointer IDs
+  useEffect(() => {
+    const viewportEl = viewportRef.current;
+    if (!viewportEl) {
+      return;
+    }
+
+    const resetTouchRefs = () => {
+      touchTrackRef.current = null;
+      touchPinchDistanceRef.current = null;
+      touchPinchMidpointRef.current = null;
+    };
+
+    const reanchorSingleTouch = (touch: Touch, fromPinch: boolean) => {
+      const pt = toLocalPoint(touch.clientX, touch.clientY);
+      touchPinchDistanceRef.current = null;
+      touchPinchMidpointRef.current = null;
+      touchTrackRef.current = {
+        id: touch.identifier,
+        startX: pt.x,
+        startY: pt.y,
+        lastX: pt.x,
+        lastY: pt.y,
+        maxMovedSq: 0,
+        fromPinch,
+      };
+    };
+
+    const syncTwoTouchPinch = (t1: Touch, t2: Touch, applyDelta: boolean) => {
+      const p1 = toLocalPoint(t1.clientX, t1.clientY);
+      const p2 = toLocalPoint(t2.clientX, t2.clientY);
+      const geom = getPinchGeometry(p1, p2);
+      if (geom && geom.distance >= 4) {
+        if (applyDelta) {
+          const prevDist = touchPinchDistanceRef.current;
+          const prevMid = touchPinchMidpointRef.current;
+          if (prevDist !== null && prevDist >= 4 && prevMid) {
+            const viewport = getViewportSize();
+            const current = transformRef.current;
+            const ratio = geom.distance / prevDist;
+            const midDx = geom.midpoint.x - prevMid.x;
+            const midDy = geom.midpoint.y - prevMid.y;
+            const zoomed = zoomAtPoint(
+              current,
+              current.scale * ratio,
+              prevMid,
+              viewport,
+            );
+            applyTransform(panBy(zoomed, midDx, midDy, viewport));
+          }
+        }
+        touchPinchDistanceRef.current = geom.distance;
+        touchPinchMidpointRef.current = geom.midpoint;
+      } else {
+        touchPinchDistanceRef.current = null;
+        touchPinchMidpointRef.current = null;
+      }
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (!canInteractRef.current) {
+        return;
+      }
+      clearPointerState();
+      usingNativeTouchRef.current = true;
+
+      if (e.touches.length >= 2 && e.cancelable) {
+        e.preventDefault();
+      }
+
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        if (t) {
+          reanchorSingleTouch(t, false);
+        } else {
+          resetTouchRefs();
+        }
+      } else if (e.touches.length === 2) {
+        touchTrackRef.current = null;
+        lastTapRef.current = null;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        if (t1 && t2) {
+          syncTwoTouchPinch(t1, t2, false);
+        } else {
+          touchPinchDistanceRef.current = null;
+          touchPinchMidpointRef.current = null;
+        }
+      } else {
+        resetTouchRefs();
+        lastTapRef.current = null;
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!canInteractRef.current) {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+
+      if (e.touches.length === 2) {
+        touchTrackRef.current = null;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        if (t1 && t2) {
+          syncTwoTouchPinch(t1, t2, true);
+        } else {
+          touchPinchDistanceRef.current = null;
+          touchPinchMidpointRef.current = null;
+        }
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        touchPinchDistanceRef.current = null;
+        touchPinchMidpointRef.current = null;
+        const t = e.touches[0];
+        if (!t) {
+          touchTrackRef.current = null;
+          return;
+        }
+
+        const pt = toLocalPoint(t.clientX, t.clientY);
+        const tracker = touchTrackRef.current;
+        if (!tracker || tracker.id !== t.identifier) {
+          reanchorSingleTouch(t, true);
+          return;
+        }
+
+        const dx = pt.x - tracker.lastX;
+        const dy = pt.y - tracker.lastY;
+        tracker.lastX = pt.x;
+        tracker.lastY = pt.y;
+        const totalDx = pt.x - tracker.startX;
+        const totalDy = pt.y - tracker.startY;
+        const distSq = totalDx * totalDx + totalDy * totalDy;
+        if (distSq > tracker.maxMovedSq) {
+          tracker.maxMovedSq = distSq;
+        }
+
+        if (isViewportZoomed(transformRef.current.scale)) {
+          applyTransform(panBy(transformRef.current, dx, dy, getViewportSize()));
+        }
+        return;
+      }
+
+      resetTouchRefs();
+    };
+
+    const finishTouch = (e: TouchEvent, cancelled: boolean) => {
+      if (e.touches.length >= 3) {
+        resetTouchRefs();
+        lastTapRef.current = null;
+        return;
+      }
+
+      if (e.touches.length === 2) {
+        touchTrackRef.current = null;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        if (t1 && t2) {
+          syncTwoTouchPinch(t1, t2, false);
+        } else {
+          touchPinchDistanceRef.current = null;
+          touchPinchMidpointRef.current = null;
+        }
+        return;
+      }
+
+      // Smooth 2 -> 1 finger transition: re-anchor the remaining finger without jumping or triggering swipe/double-tap
+      if (e.touches.length === 1) {
+        const remainingTouch = e.touches[0];
+        lastTapRef.current = null;
+        if (remainingTouch) {
+          reanchorSingleTouch(remainingTouch, true);
+        } else {
+          resetTouchRefs();
+        }
+        return;
+      }
+
+      const tracker = touchTrackRef.current;
+      resetTouchRefs();
+      usingNativeTouchRef.current = false;
+
+      if (cancelled) {
+        lastTapRef.current = null;
+        return;
+      }
+
+      if (!canInteractRef.current || !tracker || tracker.fromPinch) {
+        return;
+      }
+
+      let finalX = tracker.lastX;
+      let finalY = tracker.lastY;
+      let maxMovedSq = tracker.maxMovedSq;
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const ct = e.changedTouches[i];
+        if (ct && ct.identifier === tracker.id) {
+          const pt = toLocalPoint(ct.clientX, ct.clientY);
+          finalX = pt.x;
+          finalY = pt.y;
+          const tdx = pt.x - tracker.startX;
+          const tdy = pt.y - tracker.startY;
+          const distSq = tdx * tdx + tdy * tdy;
+          if (distSq > maxMovedSq) {
+            maxMovedSq = distSq;
+          }
+          break;
+        }
+      }
+
+      const totalDx = finalX - tracker.startX;
+      const totalDy = finalY - tracker.startY;
+
+      if (
+        !isViewportZoomed(transformRef.current.scale) &&
+        Math.abs(totalDx) >= SWIPE_THRESHOLD_PX &&
+        Math.abs(totalDx) > Math.abs(totalDy) * 1.5
+      ) {
+        handleCyclePowerRef.current(totalDx < 0 ? 1 : -1);
+        lastTapRef.current = null;
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (maxMovedSq < 100) {
+        const nowMs = e.timeStamp;
+        const prevTap = lastTapRef.current;
+        if (
+          prevTap &&
+          nowMs - prevTap.time <= DOUBLE_TAP_WINDOW_MS &&
+          Math.hypot(finalX - prevTap.x, finalY - prevTap.y) <= DOUBLE_TAP_DISTANCE_PX
+        ) {
+          const toggled = doubleTapToggle(
+            transformRef.current,
+            { x: finalX, y: finalY },
+            getViewportSize(),
+          );
+          applyTransform(toggled);
+          lastTouchDoubleTapTsRef.current = nowMs;
+          lastTapRef.current = null;
+          if (e.cancelable) {
+            e.preventDefault();
+          }
+        } else {
+          lastTapRef.current = {
+            time: nowMs,
+            x: finalX,
+            y: finalY,
+          };
+        }
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => finishTouch(e, false);
+    const handleTouchCancel = (e: TouchEvent) => finishTouch(e, true);
+
+    viewportEl.addEventListener('touchstart', handleTouchStart, { passive: false });
+    viewportEl.addEventListener('touchmove', handleTouchMove, { passive: false });
+    viewportEl.addEventListener('touchend', handleTouchEnd, { passive: false });
+    viewportEl.addEventListener('touchcancel', handleTouchCancel, { passive: false });
+
+    return () => {
+      viewportEl.removeEventListener('touchstart', handleTouchStart);
+      viewportEl.removeEventListener('touchmove', handleTouchMove);
+      viewportEl.removeEventListener('touchend', handleTouchEnd);
+      viewportEl.removeEventListener('touchcancel', handleTouchCancel);
+    };
+  }, [applyTransform, clearPointerState, getViewportSize, toLocalPoint]);
+
   const handleToggleFullscreen = useCallback(async () => {
     const rootEl = viewerRootRef.current;
     if (!rootEl) return;
@@ -419,6 +725,9 @@ export function SlideViewer({
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!canInteractWithImage) return;
+      if (e.pointerType === 'touch' && usingNativeTouchRef.current) {
+        return;
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       // A new primary touch cannot coexist with leftover dead touch IDs
@@ -476,6 +785,9 @@ export function SlideViewer({
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!canInteractWithImage) return;
+      if (e.pointerType === 'touch' && usingNativeTouchRef.current) {
+        return;
+      }
       const prev = activePointersRef.current.get(e.pointerId);
       if (!prev) return;
 
@@ -541,6 +853,9 @@ export function SlideViewer({
 
   const finishPointer = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+      if (e.pointerType === 'touch' && usingNativeTouchRef.current) {
+        return;
+      }
       const tracker = swipeTrackRef.current;
       const hadPointer = activePointersRef.current.delete(e.pointerId);
 

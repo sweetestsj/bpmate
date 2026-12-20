@@ -562,31 +562,48 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
     });
   }, [activeCase, effectiveUi]);
 
-  const handleSelectOutcome = useCallback(
-    (status: Exclude<CaseOutcome, 'unseen'>) => {
-      if (!services || !activeCase) return;
+  const handleToggleReviewFlag = useCallback(() => {
+    if (!services || !activeCase) return;
+    const existing = Object.prototype.hasOwnProperty.call(
+      storeView.state.cases,
+      activeCase.id,
+    )
+      ? storeView.state.cases[activeCase.id]
+      : undefined;
+    const existingStatus: CaseOutcome = existing?.status ?? 'unseen';
+    const currentlyFlagged =
+      existingStatus === 'review-again' || existingStatus === 'needed-hints';
+    const nextStatus: CaseOutcome = currentlyFlagged ? 'nailed-it' : 'review-again';
 
+    void services.store.recordOutcome({
+      caseId: activeCase.id,
+      status: nextStatus,
+      maxLadderStep: Math.max(
+        existing?.maxLadderStep ?? 0,
+        effectiveUi.ladder.maxStepReached,
+      ),
+      usedIhc: Boolean(existing?.usedIhc) || isIhcVisible(effectiveUi.ladder),
+    });
+  }, [activeCase, effectiveUi.ladder, services, storeView.state.cases]);
+
+  const handleNextCaseAndTrack = useCallback(() => {
+    if (!services || !activeCase) return;
+    const existingStatus: CaseOutcome = Object.prototype.hasOwnProperty.call(
+      storeView.state.cases,
+      activeCase.id,
+    )
+      ? (storeView.state.cases[activeCase.id]?.status ?? 'unseen')
+      : 'unseen';
+    if (existingStatus === 'unseen') {
       void services.store.recordOutcome({
         caseId: activeCase.id,
-        status,
+        status: 'nailed-it',
         maxLadderStep: effectiveUi.ladder.maxStepReached,
         usedIhc: isIhcVisible(effectiveUi.ladder),
       });
-
-      const nextIndex = getNextCaseIndex(
-        activeCaseIndex,
-        filteredCases.length,
-        'next',
-      );
-      const nextCase = nextIndex >= 0 ? (filteredCases[nextIndex] ?? null) : null;
-      const nextCaseId = nextCase?.id ?? null;
-
-      setSelectedCaseId(nextCaseId);
-      setCaseUiState(createDefaultCaseUiState(nextCaseId ?? ''));
-      setCaseResetNonce((n) => n + 1);
-    },
-    [activeCase, activeCaseIndex, effectiveUi.ladder, filteredCases, services],
-  );
+    }
+    handleNavigateCase('next');
+  }, [activeCase, effectiveUi.ladder, handleNavigateCase, services, storeView.state.cases]);
 
   const handleRetryPack = useCallback(() => {
     pendingForceRefreshCategoryRef.current = activeCategory;
@@ -668,8 +685,12 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
     DIFFICULTY_OPTIONS.find((d) => d.value === difficultyFilter)?.label ?? 'All';
 
   const currentOutcome: CaseOutcome = activeCase
-    ? (storeView.state.cases[activeCase.id]?.status ?? 'unseen')
+    ? (Object.prototype.hasOwnProperty.call(storeView.state.cases, activeCase.id)
+        ? (storeView.state.cases[activeCase.id]?.status ?? 'unseen')
+        : 'unseen')
     : 'unseen';
+  const isCurrentCaseFlagged =
+    currentOutcome === 'review-again' || currentOutcome === 'needed-hints';
 
   return (
     <div className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-[#121316] text-[#E5E7EB]">
@@ -730,8 +751,11 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
 
       <OutcomeBar
         disabled={!activeCase}
-        currentOutcome={currentOutcome}
-        onSelectOutcome={handleSelectOutcome}
+        canNavigate={filteredCases.length > 1}
+        isFlagged={isCurrentCaseFlagged}
+        onPrevCase={() => handleNavigateCase('prev')}
+        onToggleReviewFlag={handleToggleReviewFlag}
+        onNextCaseAndTrack={handleNextCaseAndTrack}
       />
 
       <CategoryMapModal

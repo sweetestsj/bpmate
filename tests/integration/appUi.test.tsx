@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -496,7 +497,7 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     loader.dispose();
   });
 
-  it('persists 1-tap outcomes, resets ladder/viewport, advances smoothly, and populates manual Review Queue', async () => {
+  it('supports simplified bottom bar Prev / Review flag toggle / Next, resets ladder/viewport, and populates manual Review Queue', async () => {
     const idb = new IDBFactory();
     const store = createProgressStore({
       indexedDB: idb,
@@ -518,58 +519,110 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
       expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
     });
 
-    // Unlock Step 3 on case 1, zoom in, then tap "Needed IHC/Hints"
+    const bottomBar = screen.getByRole('contentinfo');
+    const prevBtn = within(bottomBar).getByRole('button', { name: 'Previous case' });
+    const reviewBtn = within(bottomBar).getByRole('button', { name: 'Flag for review' });
+    const nextBtn = within(bottomBar).getByRole('button', { name: 'Next case' });
+
+    // Unseen case has no noisy badge yet
+    expect(screen.queryByTestId('case-outcome-badge')).not.toBeInTheDocument();
+    expect(reviewBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(reviewBtn).toHaveTextContent('Review');
+
+    // Unlock Step 3 on case 1, zoom in, then toggle Review ON -> stays on case 1 and updates queue live
     fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.5×');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Needed IHC/Hints' }));
+    fireEvent.click(reviewBtn);
 
     await waitFor(() => {
       expect(store.getState().cases['pap-01']).toEqual({
         caseId: 'pap-01',
-        status: 'needed-hints',
+        status: 'review-again',
         maxLadderStep: 3,
         usedIhc: true,
         updatedAt: 1700000000000,
       });
     });
+    expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+      'Papillary · 01/02',
+    );
+    expect(reviewBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(reviewBtn).toHaveTextContent('Flagged');
+    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Flagged');
+    expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('1');
 
-    // Advanced smoothly to case 2 with ladder reset to Step 0 and zoom reset to 1.0x
+    // Toggle Review OFF -> unflags cleanly without advancing away from case 1
+    fireEvent.click(reviewBtn);
+    await waitFor(() => {
+      expect(store.getState().cases['pap-01']?.status).toBe('nailed-it');
+    });
+    expect(reviewBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(reviewBtn).toHaveTextContent('Review');
+    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Reviewed');
+    expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('0');
+
+    // Flag case 1 again, then tap Next › -> preserves 'review-again', resets ladder & zoom, advances to 02/02
+    fireEvent.click(reviewBtn);
+    await waitFor(() => {
+      expect(store.getState().cases['pap-01']?.status).toBe('review-again');
+    });
+    fireEvent.click(nextBtn);
+
     expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
       'Papillary · 02/02',
     );
     expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
     expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 0/4');
     expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+    expect(store.getState().cases['pap-01']?.status).toBe('review-again');
     expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('1');
 
-    // Mark case 2 as "Review Again" -> advances forward (wraps to 01/02) and adds to Review Queue
-    fireEvent.click(screen.getByRole('button', { name: 'Review Again' }));
-
+    // Tap Next › on unseen case 2 -> records 'nailed-it' and wraps to 01/02
+    fireEvent.click(nextBtn);
     await waitFor(() => {
-      expect(store.getState().cases['pap-02']?.status).toBe('review-again');
+      expect(store.getState().cases['pap-02']?.status).toBe('nailed-it');
     });
     expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
       'Papillary · 01/02',
     );
-    expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('2');
 
-    // Open manual Review Queue modal -> Review Again prioritized before Needed IHC/Hints
+    // Tap ‹ Prev -> returns smoothly to 02/02 with 'Reviewed' badge
+    fireEvent.click(prevBtn);
+    expect(screen.getByTestId('header-category-counter')).toHaveTextContent(
+      'Papillary · 02/02',
+    );
+    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Reviewed');
+
+    // Open manual Review Queue modal -> shows pap-01 and lets user jump directly
     fireEvent.click(screen.getByRole('button', { name: /Review Queue/i }));
     const modal = screen.getByTestId('review-queue-modal');
     const queuedButtons = within(modal).getAllByRole('button', { name: /Jump to case/i });
-    expect(queuedButtons).toHaveLength(2);
-    expect(queuedButtons[0]).toHaveTextContent('pap-02');
-    expect(queuedButtons[1]).toHaveTextContent('pap-01');
+    expect(queuedButtons).toHaveLength(1);
+    expect(queuedButtons[0]).toHaveTextContent('pap-01');
 
-    // Jump directly to pap-02 from Review Queue
     fireEvent.click(queuedButtons[0]!);
     expect(screen.queryByTestId('review-queue-modal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
+    expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
+    expect(reviewBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // Mark pap-02 as Nailed It -> removes from Review Queue, advances back to pap-01
-    fireEvent.click(screen.getByRole('button', { name: 'Nailed It' }));
+    // Legacy 'needed-hints' status shows as Flagged and unflagging removes it from Review Queue
+    await store.recordOutcome({
+      caseId: 'pap-02',
+      status: 'needed-hints',
+      maxLadderStep: 2,
+      usedIhc: false,
+    });
+    fireEvent.click(prevBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
+    });
+    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Flagged');
+    expect(reviewBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('2');
+
+    fireEvent.click(reviewBtn);
     await waitFor(() => {
       expect(store.getState().cases['pap-02']?.status).toBe('nailed-it');
     });
@@ -739,8 +792,10 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
       expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('mimics-01');
     });
 
-    // Record an outcome so export/import has persisted state
-    fireEvent.click(screen.getByRole('button', { name: 'Nailed It' }));
+    // Advance via bottom Next button so unseen case is recorded for export/import
+    fireEvent.click(
+      within(screen.getByRole('contentinfo')).getByRole('button', { name: 'Next case' }),
+    );
     await waitFor(() => {
       expect(store.getState().cases['mimics-01']?.status).toBe('nailed-it');
     });
@@ -884,7 +939,7 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     await waitFor(() => {
       expect(screen.getByTestId('review-queue-badge')).toHaveTextContent('1');
     });
-    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Review Again');
+    expect(screen.getByTestId('case-outcome-badge')).toHaveTextContent('Flagged');
 
     tab1Store.dispose();
     tab2Store.dispose();
@@ -1817,7 +1872,9 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     );
 
     // Navigate to case 2 (no ihcSlides) -> unlocking Step 3 directly auto-expands so text note is readable
-    fireEvent.click(screen.getByRole('button', { name: 'Next case' }));
+    fireEvent.click(
+      within(screen.getByRole('banner')).getByRole('button', { name: 'Next case' }),
+    );
     await waitFor(() => {
       expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
     });
@@ -2133,7 +2190,9 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
       );
 
       // Navigate to case 2 (also has ihcSlides): sequential 0 -> 3 scrolls Step 3, then 3 -> 4 scrolls Step 4
-      fireEvent.click(screen.getByRole('button', { name: 'Next case' }));
+      fireEvent.click(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Next case' }),
+      );
       await waitFor(() => {
         expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
       });
@@ -2161,5 +2220,248 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
         delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
       }
     }
+  });
+
+  it('renders full clinical stem without line-clamp truncation and disables Prev/Next when only 1 case matches (Issue #23)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'core' });
+
+    const pack = makeRichPack('papillary');
+    pack.cases[0]!.clinicalStem =
+      '62-year-old woman presenting with spontaneous unilateral bloody nipple discharge, palpable retroareolar nodularity, and circumlinear calcifications on diagnostic mammography without skin thickening or axillary lymphadenopathy.';
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: pack }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent(
+        'axillary lymphadenopathy.',
+      );
+    });
+
+    const stemEl = screen.getByTestId('clinical-stem-text');
+    expect(stemEl.className).not.toMatch(/\bline-clamp-/);
+    expect(stemEl).toHaveTextContent(pack.cases[0]!.clinicalStem);
+
+    const bottomBar = screen.getByRole('contentinfo');
+    expect(
+      within(bottomBar).getByRole('button', { name: 'Previous case' }),
+    ).toBeDisabled();
+    expect(within(bottomBar).getByRole('button', { name: 'Next case' })).toBeDisabled();
+    expect(
+      within(bottomBar).getByRole('button', { name: 'Flag for review' }),
+    ).toBeEnabled();
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('handles native TouchEvents with preventDefault, 1-finger zoomed pan, prevMid-anchored pinch+pan, 2->1 & 3->2 transitions, swipe, double-tap, and zero PointerEvent double-handling (Issue #23)', async () => {
+    const parseTransform = (raw: string): { x: number; y: number; scale: number } => {
+      const match =
+        /translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0(?:px)?\)\s*scale\(([-\d.]+)\)/.exec(
+          raw,
+        );
+      expect(match, `Expected translate3d/scale transform, got "${raw}"`).not.toBeNull();
+      return {
+        x: Number(match![1]),
+        y: Number(match![2]),
+        scale: Number(match![3]),
+      };
+    };
+
+    const dispatchTouch = (
+      el: HTMLElement,
+      type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
+      touches: Array<{ id: number; x: number; y: number }>,
+      changedTouches: Array<{ id: number; x: number; y: number }> = touches,
+      timeStamp?: number,
+    ): Event => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const toTouchLike = (t: { id: number; x: number; y: number }) => ({
+        identifier: t.id,
+        clientX: t.x,
+        clientY: t.y,
+        pageX: t.x,
+        pageY: t.y,
+        screenX: t.x,
+        screenY: t.y,
+        target: el,
+      });
+      Object.defineProperty(event, 'touches', { value: touches.map(toTouchLike) });
+      Object.defineProperty(event, 'targetTouches', { value: touches.map(toTouchLike) });
+      Object.defineProperty(event, 'changedTouches', {
+        value: changedTouches.map(toTouchLike),
+      });
+      if (timeStamp !== undefined) {
+        Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      }
+      act(() => {
+        el.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img')).toBeInTheDocument();
+    });
+
+    const viewport = screen.getByTestId('slide-viewport');
+    const stageEl = screen.getByTestId('slide-transform-layer');
+
+    // 1) 1x horizontal swipe switches Low -> Medium power
+    expect((screen.getByRole('img') as HTMLImageElement).getAttribute('src')).toBe(
+      '/slides/pap-01-low.webp',
+    );
+    dispatchTouch(viewport, 'touchstart', [{ id: 1, x: 300, y: 150 }]);
+    const swipeMove = dispatchTouch(viewport, 'touchmove', [{ id: 1, x: 180, y: 155 }]);
+    expect(swipeMove.defaultPrevented).toBe(true);
+    dispatchTouch(viewport, 'touchend', [], [{ id: 1, x: 180, y: 155 }]);
+    expect((screen.getByRole('img') as HTMLImageElement).getAttribute('src')).toBe(
+      '/slides/pap-01-med.webp',
+    );
+
+    // 2) Double-tap zooms in to 2.5x
+    dispatchTouch(viewport, 'touchstart', [{ id: 2, x: 200, y: 150 }], undefined, 1000);
+    dispatchTouch(viewport, 'touchend', [], [{ id: 2, x: 200, y: 150 }], 1040);
+    dispatchTouch(viewport, 'touchstart', [{ id: 3, x: 202, y: 151 }], undefined, 1180);
+    const dtEnd = dispatchTouch(viewport, 'touchend', [], [{ id: 3, x: 202, y: 151 }], 1220);
+    expect(dtEnd.defaultPrevented).toBe(true);
+    expect(parseTransform(stageEl.style.transform).scale).toBeCloseTo(2.5, 2);
+
+    // 3) 1-finger zoomed drag calls preventDefault and pans smoothly; simultaneous synthetic PointerEvents do NOT double-pan
+    const beforePan = parseTransform(stageEl.style.transform);
+    fireEvent.pointerDown(viewport, {
+      pointerId: 9,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 160,
+    });
+    dispatchTouch(viewport, 'touchstart', [{ id: 4, x: 200, y: 160 }]);
+    fireEvent.pointerMove(viewport, {
+      pointerId: 9,
+      pointerType: 'touch',
+      clientX: 240,
+      clientY: 190,
+    });
+    const panMove = dispatchTouch(viewport, 'touchmove', [{ id: 4, x: 240, y: 190 }]);
+    expect(panMove.defaultPrevented).toBe(true);
+    fireEvent.pointerUp(viewport, {
+      pointerId: 9,
+      pointerType: 'touch',
+      clientX: 240,
+      clientY: 190,
+    });
+    dispatchTouch(viewport, 'touchend', [], [{ id: 4, x: 240, y: 190 }]);
+
+    const afterPan = parseTransform(stageEl.style.transform);
+    expect(afterPan.x - beforePan.x).toBeCloseTo(40, 1);
+    expect(afterPan.y - beforePan.y).toBeCloseTo(30, 1);
+
+    // 4) 2-finger pinch+pan anchored on prevMid (zero focal drift) + multi-touch touchstart calls preventDefault
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    const t0 = parseTransform(stageEl.style.transform);
+    dispatchTouch(viewport, 'touchstart', [{ id: 10, x: 100, y: 150 }]);
+    const secondDown = dispatchTouch(
+      viewport,
+      'touchstart',
+      [
+        { id: 10, x: 100, y: 150 },
+        { id: 11, x: 160, y: 150 },
+      ],
+      [{ id: 11, x: 160, y: 150 }],
+    );
+    expect(secondDown.defaultPrevented).toBe(true);
+
+    // prevMid = (130, 150), dist = 60 -> anchor in world coordinates
+    const anchorX = (130 - t0.x) / t0.scale;
+    const anchorY = (150 - t0.y) / t0.scale;
+
+    const pinchMove = dispatchTouch(viewport, 'touchmove', [
+      { id: 10, x: 100, y: 150 },
+      { id: 11, x: 220, y: 150 },
+    ]);
+    expect(pinchMove.defaultPrevented).toBe(true);
+    const t1 = parseTransform(stageEl.style.transform);
+    expect(t1.scale).toBeCloseTo(t0.scale * 2, 2);
+    expect(anchorX * t1.scale + t1.x).toBeCloseTo(160, 1);
+    expect(anchorY * t1.scale + t1.y).toBeCloseTo(150, 1);
+
+    // 5) Smooth 2 -> 1 finger transition: lift finger 10, continue panning with finger 11 without jump
+    dispatchTouch(
+      viewport,
+      'touchend',
+      [{ id: 11, x: 220, y: 150 }],
+      [{ id: 10, x: 100, y: 150 }],
+    );
+    dispatchTouch(viewport, 'touchmove', [{ id: 11, x: 250, y: 185 }]);
+    const afterTransition = parseTransform(stageEl.style.transform);
+    expect(afterTransition.x - t1.x).toBeCloseTo(30, 1);
+    expect(afterTransition.y - t1.y).toBeCloseTo(35, 1);
+
+    // 6) 3 -> 2 finger transition resets pinch refs cleanly (no jump on lift to 2)
+    dispatchTouch(
+      viewport,
+      'touchstart',
+      [
+        { id: 11, x: 250, y: 185 },
+        { id: 12, x: 310, y: 185 },
+        { id: 13, x: 360, y: 200 },
+      ],
+      [
+        { id: 12, x: 310, y: 185 },
+        { id: 13, x: 360, y: 200 },
+      ],
+    );
+    const before32 = parseTransform(stageEl.style.transform);
+    dispatchTouch(
+      viewport,
+      'touchend',
+      [
+        { id: 11, x: 250, y: 185 },
+        { id: 12, x: 310, y: 185 },
+      ],
+      [{ id: 13, x: 360, y: 200 }],
+    );
+    const after32 = parseTransform(stageEl.style.transform);
+    expect(after32.scale).toBeCloseTo(before32.scale, 3);
+    expect(after32.x).toBeCloseTo(before32.x, 1);
+    expect(after32.y).toBeCloseTo(before32.y, 1);
+
+    // Cancel clears state cleanly
+    dispatchTouch(viewport, 'touchcancel', [], [
+      { id: 11, x: 250, y: 185 },
+      { id: 12, x: 310, y: 185 },
+    ]);
+
+    store.dispose();
+    loader.dispose();
   });
 });
