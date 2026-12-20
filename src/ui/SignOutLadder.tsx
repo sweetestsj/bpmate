@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   isDiagnosisVisible,
   isIhcVisible,
@@ -37,6 +37,26 @@ export function SignOutLadder({
     string | null
   >(null);
 
+  const ihcVisible = activeCase !== null && isIhcVisible(ladder);
+  const diagnosisVisible = activeCase !== null && isDiagnosisVisible(ladder);
+  const prevIhcVisibleRef = useRef(ihcVisible);
+  const prevDiagnosisVisibleRef = useRef(diagnosisVisible);
+  const ihcSectionRef = useRef<HTMLDivElement | null>(null);
+  const diagnosisSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const ihcBecameVisible = !prevIhcVisibleRef.current && ihcVisible;
+    const diagnosisBecameVisible = !prevDiagnosisVisibleRef.current && diagnosisVisible;
+    prevIhcVisibleRef.current = ihcVisible;
+    prevDiagnosisVisibleRef.current = diagnosisVisible;
+
+    if (diagnosisBecameVisible) {
+      diagnosisSectionRef.current?.scrollIntoView?.({ block: 'nearest' });
+    } else if (ihcBecameVisible && activeCase && activeCase.ihcSlides.length > 0) {
+      ihcSectionRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [activeCase, ihcVisible, diagnosisVisible]);
+
   if (!activeCase) {
     return (
       <section
@@ -50,8 +70,6 @@ export function SignOutLadder({
     );
   }
 
-  const ihcVisible = isIhcVisible(ladder);
-  const diagnosisVisible = isDiagnosisVisible(ladder);
   const showIhcInterpretation =
     diagnosisVisible || revealedInterpretationCaseId === activeCase.id;
   const activeIhcSlide = ihcVisible
@@ -62,40 +80,46 @@ export function SignOutLadder({
     <section
       aria-label="Sign-Out Ladder"
       data-testid="sign-out-ladder"
-      className="min-h-0 flex-1 overflow-y-auto bg-[#121316] px-3 py-2.5 sm:px-4"
+      className="min-h-0 flex-1 overflow-y-auto bg-[#121316] px-3 pb-3 pt-0 sm:px-4 sm:pb-4"
     >
-      <div className="mx-auto max-w-7xl space-y-2">
-        {/* Ladder toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+      <div className="mx-auto max-w-7xl space-y-1.5 sm:space-y-2">
+        {/* Sticky single-row ladder toolbar */}
+        <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-1.5 border-b border-[#2A2D34]/80 bg-[#121316]/95 px-3 py-2 backdrop-blur-xs sm:-mx-4 sm:gap-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] sm:text-xs">
               Sign-Out Ladder
             </span>
             <span
               data-testid="ladder-step-badge"
-              className="rounded border border-[#2A2D34] bg-[#1A1C20] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#E5E7EB]"
+              className="shrink-0 rounded border border-[#2A2D34] bg-[#1A1C20] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#E5E7EB] sm:px-2"
             >
               Step {ladder.step}/4
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {ladder.step < 4 && (
               <button
                 type="button"
                 onClick={onAdvanceStep}
-                className="inline-flex h-7 items-center rounded-md bg-[#E5E7EB] px-2.5 text-xs font-semibold text-[#121316] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+                aria-label="Reveal Next Step"
+                className="inline-flex h-8 items-center rounded-md bg-[#E5E7EB] px-2.5 text-xs font-semibold whitespace-nowrap text-[#121316] transition-colors hover:bg-white sm:h-7 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
               >
-                Reveal Next Step
+                <span className="sm:hidden">Reveal Next</span>
+                <span className="hidden sm:inline">Reveal Next Step</span>
               </button>
             )}
             <button
               type="button"
               onClick={onToggleExpanded}
               aria-expanded={expanded}
-              className="inline-flex h-7 items-center rounded-md border border-[#2A2D34] bg-[#1A1C20] px-2.5 text-xs font-medium text-[#9CA3AF] hover:border-[#4B5563] hover:text-[#E5E7EB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+              aria-label={expanded ? 'Collapse Panel' : 'Expand Panel'}
+              className="inline-flex h-8 items-center rounded-md border border-[#2A2D34] bg-[#1A1C20] px-2.5 text-xs font-medium whitespace-nowrap text-[#9CA3AF] hover:border-[#4B5563] hover:text-[#E5E7EB] sm:h-7 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
             >
-              {expanded ? 'Collapse Panel' : 'Expand Panel'}
+              <span className="sm:hidden">{expanded ? 'Collapse' : 'Expand'}</span>
+              <span className="hidden sm:inline">
+                {expanded ? 'Collapse Panel' : 'Expand Panel'}
+              </span>
             </button>
           </div>
         </div>
@@ -106,11 +130,32 @@ export function SignOutLadder({
             type="button"
             onClick={() => onUnlockStep(1)}
             aria-expanded={ladder.step >= 1}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
           >
-            <span>Step 1 — Architectural Clue (Low Power)</span>
-            <span className="text-[11px] font-medium text-[#9CA3AF]">
-              {ladder.step >= 1 ? 'Unlocked' : 'Tap to unlock'}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  ladder.step >= 1 ? 'bg-[#E5E7EB]' : 'border border-[#6B7280]'
+                }`}
+              />
+              <span className="min-w-0">Step 1 — Architectural Clue (Low Power)</span>
+            </span>
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium ${
+                ladder.step >= 1
+                  ? 'border-[#3B404A] bg-[#22252B] text-[#E5E7EB]'
+                  : 'border-[#2A2D34] bg-[#121316] text-[#9CA3AF]'
+              }`}
+            >
+              {ladder.step >= 1 ? (
+                'Unlocked'
+              ) : (
+                <>
+                  <span className="sm:hidden">Locked</span>
+                  <span className="hidden sm:inline">Tap to unlock</span>
+                </>
+              )}
             </span>
           </button>
           {ladder.step >= 1 && (
@@ -129,11 +174,32 @@ export function SignOutLadder({
             type="button"
             onClick={() => onUnlockStep(2)}
             aria-expanded={ladder.step >= 2}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
           >
-            <span>Step 2 — Cytologic Clue (High Power)</span>
-            <span className="text-[11px] font-medium text-[#9CA3AF]">
-              {ladder.step >= 2 ? 'Unlocked' : 'Tap to unlock'}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  ladder.step >= 2 ? 'bg-[#E5E7EB]' : 'border border-[#6B7280]'
+                }`}
+              />
+              <span className="min-w-0">Step 2 — Cytologic Clue (High Power)</span>
+            </span>
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium ${
+                ladder.step >= 2
+                  ? 'border-[#3B404A] bg-[#22252B] text-[#E5E7EB]'
+                  : 'border-[#2A2D34] bg-[#121316] text-[#9CA3AF]'
+              }`}
+            >
+              {ladder.step >= 2 ? (
+                'Unlocked'
+              ) : (
+                <>
+                  <span className="sm:hidden">Locked</span>
+                  <span className="hidden sm:inline">Tap to unlock</span>
+                </>
+              )}
             </span>
           </button>
           {ladder.step >= 2 && (
@@ -147,16 +213,40 @@ export function SignOutLadder({
         </div>
 
         {/* Step 3: Order IHC (STRICT INVARIANT: zero IHC details in DOM when !ihcVisible) */}
-        <div className="rounded-lg border border-[#2A2D34] bg-[#1A1C20]">
+        <div
+          ref={ihcSectionRef}
+          className="scroll-mt-14 rounded-lg border border-[#2A2D34] bg-[#1A1C20]"
+        >
           <button
             type="button"
             onClick={() => onUnlockStep(3)}
             aria-expanded={ihcVisible}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
           >
-            <span>Step 3 — Order IHC</span>
-            <span className="text-[11px] font-medium text-[#9CA3AF]">
-              {ihcVisible ? 'Unlocked' : 'Tap to unlock'}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  ihcVisible ? 'bg-[#E5E7EB]' : 'border border-[#6B7280]'
+                }`}
+              />
+              <span className="min-w-0">Step 3 — Order IHC</span>
+            </span>
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium ${
+                ihcVisible
+                  ? 'border-[#3B404A] bg-[#22252B] text-[#E5E7EB]'
+                  : 'border-[#2A2D34] bg-[#121316] text-[#9CA3AF]'
+              }`}
+            >
+              {ihcVisible ? (
+                'Unlocked'
+              ) : (
+                <>
+                  <span className="sm:hidden">Locked</span>
+                  <span className="hidden sm:inline">Tap to unlock</span>
+                </>
+              )}
             </span>
           </button>
 
@@ -188,7 +278,7 @@ export function SignOutLadder({
                             role="tab"
                             aria-selected={isSelected}
                             onClick={() => onSelectIhcStain(idx)}
-                            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB] ${
+                            className={`inline-flex min-h-[36px] items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB] ${
                               isSelected
                                 ? 'border-[#E5E7EB] bg-[#E5E7EB] text-[#121316]'
                                 : 'border-[#2A2D34] bg-[#121316] text-[#E5E7EB] hover:border-[#4B5563]'
@@ -204,7 +294,7 @@ export function SignOutLadder({
                       <button
                         type="button"
                         onClick={onReturnToHe}
-                        className="rounded-md border border-[#2A2D34] bg-[#121316] px-2.5 py-1 text-xs font-medium text-[#9CA3AF] hover:border-[#4B5563] hover:text-[#E5E7EB]"
+                        className="inline-flex min-h-[36px] items-center rounded-md border border-[#2A2D34] bg-[#121316] px-2.5 py-1 text-xs font-medium text-[#9CA3AF] hover:border-[#4B5563] hover:text-[#E5E7EB]"
                       >
                         Switch to H&amp;E
                       </button>
@@ -248,16 +338,40 @@ export function SignOutLadder({
         </div>
 
         {/* Step 4: Sign-Out Diagnosis & Pearls (STRICT INVARIANT: absent before Step 4) */}
-        <div className="rounded-lg border border-[#2A2D34] bg-[#1A1C20]">
+        <div
+          ref={diagnosisSectionRef}
+          className="scroll-mt-14 rounded-lg border border-[#2A2D34] bg-[#1A1C20]"
+        >
           <button
             type="button"
             onClick={() => onUnlockStep(4)}
             aria-expanded={diagnosisVisible}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#E5E7EB] hover:bg-[#22252B] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E5E7EB]"
           >
-            <span>Step 4 — Sign-Out Diagnosis &amp; Pearls</span>
-            <span className="text-[11px] font-medium text-[#9CA3AF]">
-              {diagnosisVisible ? 'Unlocked' : 'Tap to unlock'}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  diagnosisVisible ? 'bg-[#E5E7EB]' : 'border border-[#6B7280]'
+                }`}
+              />
+              <span className="min-w-0">Step 4 — Sign-Out Diagnosis &amp; Pearls</span>
+            </span>
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] leading-none font-medium ${
+                diagnosisVisible
+                  ? 'border-[#3B404A] bg-[#22252B] text-[#E5E7EB]'
+                  : 'border-[#2A2D34] bg-[#121316] text-[#9CA3AF]'
+              }`}
+            >
+              {diagnosisVisible ? (
+                'Unlocked'
+              ) : (
+                <>
+                  <span className="sm:hidden">Locked</span>
+                  <span className="hidden sm:inline">Tap to unlock</span>
+                </>
+              )}
             </span>
           </button>
 

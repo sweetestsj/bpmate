@@ -16,10 +16,10 @@ export function ClinicalStemBar({
     return (
       <section
         aria-label="Clinical stem"
-        className="shrink-0 border-b border-[#2A2D34] bg-[#121316] px-3 py-2 sm:px-4"
+        className="shrink-0 border-b border-[#2A2D34] bg-[#121316] px-2.5 py-1.5 sm:px-4 sm:py-2"
       >
         <div className="mx-auto flex max-w-7xl items-center">
-          <p className="truncate text-xs text-[#9CA3AF]">
+          <p className="line-clamp-2 text-xs leading-snug text-[#9CA3AF] sm:line-clamp-1">
             Select a category or retry loading to review cases.
           </p>
         </div>
@@ -30,19 +30,19 @@ export function ClinicalStemBar({
   return (
     <section
       aria-label="Clinical stem"
-      className="shrink-0 border-b border-[#2A2D34] bg-[#121316] px-3 py-2 sm:px-4"
+      className="shrink-0 border-b border-[#2A2D34] bg-[#121316] px-2.5 py-1.5 sm:px-4 sm:py-2"
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="mx-auto flex max-w-7xl items-start justify-between gap-2 sm:items-center">
+        <div className="flex min-w-0 items-start gap-2 sm:items-center">
           {difficulty && (
-            <span className="shrink-0 rounded border border-[#2A2D34] bg-[#1A1C20] px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-[#9CA3AF]">
+            <span className="mt-0.5 shrink-0 rounded border border-[#2A2D34] bg-[#1A1C20] px-1.5 py-0.5 text-[10px] leading-none font-medium uppercase tracking-wider text-[#9CA3AF] sm:mt-0 sm:text-[11px]">
               {difficulty === 'core' ? 'Core' : 'Consult'}
             </span>
           )}
           <p
             data-testid="clinical-stem-text"
             title={clinicalStem}
-            className="truncate text-sm font-medium text-[#E5E7EB]"
+            className="line-clamp-2 text-xs leading-snug font-medium text-[#E5E7EB] sm:line-clamp-1 sm:text-sm"
           >
             {clinicalStem}
           </p>
