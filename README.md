@@ -65,7 +65,7 @@ BPMate produces a fully static `dist/` bundle that defaults to subpath `/bpmate/
 BPMate includes a multi-stage [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml), and [`docker/nginx.conf`](docker/nginx.conf) for reproducible subpath-native hosting, Vite HMR development, and containerized full-suite testing:
 
 ```bash
-# Production static PWA via unprivileged Nginx (http://127.0.0.1:8080/bpmate/, override with BPMATE_BIND/BPMATE_PORT)
+# Production static PWA via unprivileged Nginx (http://127.0.0.1:6270/bpmate/, default host port 6270 = ASCII hex of 'bp', override with BPMATE_BIND/BPMATE_PORT)
 docker compose up app
 # Or detached with healthcheck wait (/healthz):
 docker compose up -d --build --wait app
@@ -80,7 +80,7 @@ docker compose run --rm test
 docker compose down -v
 ```
 
-- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, port `8080`) with a read-only root filesystem, loopback host binding (`127.0.0.1` by default; set `BPMATE_BIND=0.0.0.0` for direct LAN access), `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, dual-path routing supporting **both** prefix-preserved `/bpmate/...` requests and prefix-stripped `/...` reverse-proxy requests, SPA fallback on app routes, and strict `404` responses for missing `/bpmate/packs/*`, `/packs/*`, `/bpmate/slides/*`, `/slides/*`, `/bpmate/assets/*`, `/assets/*`, `/bpmate/icons/*`, and `/icons/*` files.
+- The standalone `app` service runs non-root (`nginxinc/nginx-unprivileged:1.27-alpine`, internal container port `8080`, mapped to host `127.0.0.1:6270` by default — 4-digit ASCII hex of `"bp"` from `bpmate`: `'b'=0x62`, `'p'=0x70`) with a read-only root filesystem, loopback host binding (`127.0.0.1` by default; set `BPMATE_BIND=0.0.0.0` for direct LAN access), `/healthz` healthcheck, gzip compression, relative redirects (`absolute_redirect off;` so custom `BPMATE_PORT` mappings never redirect to `:8080`), `public/_headers` security/cache parity, dual-path routing supporting **both** prefix-preserved `/bpmate/...` requests and prefix-stripped `/...` reverse-proxy requests, SPA fallback on app routes, and strict `404` responses for missing `/bpmate/packs/*`, `/packs/*`, `/bpmate/slides/*`, `/slides/*`, `/bpmate/assets/*`, `/assets/*`, `/bpmate/icons/*`, and `/icons/*` files.
 - The `builder` stage defaults to `ARG VITE_BASE_PATH=/bpmate/`. To export static assets for a root-domain static host (such as Cloudflare Pages at `/`), target `builder` with `VITE_BASE_PATH=/`: `docker build --target builder --build-arg VITE_BASE_PATH=/ -t bpmate-root .`.
 
 ## Mac mini / Self-Host with Docker Compose + Tailscale Funnel (`/bpmate/`)
@@ -93,21 +93,21 @@ mkdir -p ~/projects
 git clone https://github.com/sweetestsj/bpmate.git ~/projects/bpmate
 cd ~/projects/bpmate
 
-# 2. Build and start the container (bound safely to 127.0.0.1:8080)
+# 2. Build and start the container (bound safely to 127.0.0.1:6270; 6270 = ASCII hex of "bp" from bpmate: 'b'=0x62, 'p'=0x70)
 docker compose up -d --build --wait app
-# If port 8080 is already busy on your host, pick another local port:
-# BPMATE_PORT=8081 docker compose up -d --build --wait app
+# If port 6270 is already busy on your host, pick another local port:
+# BPMATE_PORT=6271 docker compose up -d --build --wait app
 
 # 3. Verify local health and subpath serving
-curl -fsS http://127.0.0.1:8080/healthz
-curl -I http://127.0.0.1:8080/bpmate/
+curl -fsS http://127.0.0.1:6270/healthz
+curl -I http://127.0.0.1:6270/bpmate/
 
 # 4. Expose BPMate under /bpmate via Tailscale Funnel (leaves existing root / and other paths intact)
-tailscale funnel --bg --https=443 --set-path=/bpmate http://127.0.0.1:8080/bpmate
+tailscale funnel --bg --https=443 --set-path=/bpmate http://127.0.0.1:6270/bpmate
 # Alternatives if you prefer another Funnel port or used a custom BPMATE_PORT:
-# tailscale funnel --bg --https=8443 --set-path=/bpmate http://127.0.0.1:8080/bpmate
-# tailscale funnel --bg --https=10000 --set-path=/bpmate http://127.0.0.1:8080/bpmate
-# Strip-prefix form (`... --set-path=/bpmate 8080`) is also supported by docker/nginx.conf.
+# tailscale funnel --bg --https=8443 --set-path=/bpmate http://127.0.0.1:6270/bpmate
+# tailscale funnel --bg --https=10000 --set-path=/bpmate http://127.0.0.1:6270/bpmate
+# Strip-prefix form (`... --set-path=/bpmate 6270`) is also supported by docker/nginx.conf.
 
 # 5. Confirm active Funnel routes and open https://<your-node>.<your-tailnet>.ts.net/bpmate/
 tailscale funnel status
