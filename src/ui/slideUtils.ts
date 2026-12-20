@@ -174,3 +174,16 @@ export function getOutcomeLabel(status: CaseOutcome): string {
       return 'Unseen';
   }
 }
+
+export function getCaseStatusBadgeLabel(status: CaseOutcome): string | null {
+  switch (status) {
+    case 'review-again':
+    case 'needed-hints':
+      return 'Flagged';
+    case 'nailed-it':
+      return 'Reviewed';
+    case 'unseen':
+    default:
+      return null;
+  }
+}

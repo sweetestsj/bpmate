@@ -4,6 +4,7 @@ import {
   formatCaseCounter,
   formatCssTransform,
   formatScaleBadge,
+  getCaseStatusBadgeLabel,
   getHePowerLabel,
   getHeShortPowerLabel,
   getOutcomeLabel,
@@ -146,5 +147,10 @@ describe('Tier 1 unit: UI slide & formatting helpers', () => {
     expect(getOutcomeLabel('needed-hints')).toBe('Needed IHC/Hints');
     expect(getOutcomeLabel('nailed-it')).toBe('Nailed It');
     expect(getOutcomeLabel('unseen')).toBe('Unseen');
+
+    expect(getCaseStatusBadgeLabel('review-again')).toBe('Flagged');
+    expect(getCaseStatusBadgeLabel('needed-hints')).toBe('Flagged');
+    expect(getCaseStatusBadgeLabel('nailed-it')).toBe('Reviewed');
+    expect(getCaseStatusBadgeLabel('unseen')).toBeNull();
   });
 });
