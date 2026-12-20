@@ -82,7 +82,7 @@ jobs:
         run: |
           node <<'EOF'
           const assert = require('node:assert/strict');
-          const base = 'http://127.0.0.1:8080';
+          const base = 'http://127.0.0.1:6270';
 
           async function verify(path, expectedStatus, checks = {}) {
             const res = await fetch(base + path, {
@@ -225,7 +225,7 @@ jobs:
               cacheControl: null,
             });
 
-            // 2. Prefix-stripped routes (/...) for reverse proxies like `tailscale funnel --set-path=/bpmate 8080`
+            // 2. Prefix-stripped routes (/...) for reverse proxies like `tailscale funnel --set-path=/bpmate 6270`
             await verify('/', 200, {
               cacheControl: 'public, max-age=0, must-revalidate',
               contentType: 'text/html',

@@ -16,7 +16,7 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
 | `npm run validate:packs` | Runs `tsx scripts/validate-packs.ts` against `public/packs/` and `public/slides/` (supports `--require-all`, `--json`). |
 | `npm run build` | Builds the production Vite + React + Tailwind + Workbox PWA bundle into `dist/` (defaults to `VITE_BASE_PATH=/bpmate/`; override with `VITE_BASE_PATH=/` for root deployments). |
 | `docker compose run --rm test` | Executes the full verification suite (`typecheck`, `lint`, `npm test`, `test:pipeline`, `validate:packs -- --require-all`, `build`) inside the reproducible Node 22 + Python/Pillow container. |
-| `docker compose up -d --build --wait app` | Builds and starts the production unprivileged Nginx container bound to `127.0.0.1:8080` (`BPMATE_BIND`/`BPMATE_PORT`), serving both `/bpmate/` and prefix-stripped `/` routes, and waits for `/healthz` to become healthy. |
+| `docker compose up -d --build --wait app` | Builds and starts the production unprivileged Nginx container bound to `127.0.0.1:6270` (`BPMATE_BIND`/`BPMATE_PORT`; default `6270` = ASCII hex of `"bp"` from `bpmate`: `'b'=0x62`, `'p'=0x70`, mapped to internal container port `8080`), serving both `/bpmate/` and prefix-stripped `/` routes, and waits for `/healthz` to become healthy. |
 | `docker compose --profile dev up dev` | Starts the containerized Vite HMR dev server on port `5173` (`BPMATE_DEV_PORT`). |
 
 ## 2. Three-Tier Test Architecture
@@ -66,7 +66,7 @@ BPMate uses a deterministic **three-tier testing strategy** designed to keep pur
 - `tests/runtime/docker-compose.test.ts`:
   - Verifies `.dockerignore` excludes `.git`, `node_modules`, `dist`, caches, and build artifacts without excluding source, pack/slide assets, or Docker files.
   - Brace-parses `docker/nginx.conf` to verify port `8080`, `absolute_redirect off;`, `gzip` MIME coverage, `/healthz` (`200 text/plain "ok\n"`, `Cache-Control: no-store`), `= /bpmate` (`301 /bpmate/`), dual-path routing across both prefix-preserved `/bpmate/*` (root `/usr/share/nginx/html`) and prefix-stripped `/*` (root `/usr/share/nginx/html/bpmate`) locations (`index.html`, `/`, `sw.js`, `registerSW.js`, `manifest.webmanifest`, `packs/`, `slides/`, `assets/`, `icons/`, SPA fallback), `public/_headers` cache parity, strict `try_files $uri =404;` on asset prefixes, and zero dropped security headers across every `location` block that sets `add_header`.
-  - Verifies multi-stage `Dockerfile` (`toolchain`, `dev`, `test`, `builder` defaulting `ARG VITE_BASE_PATH=/bpmate/`, non-root `nginxinc/nginx-unprivileged:1.27-alpine` `app` copying `/app/dist` to `/usr/share/nginx/html/bpmate` + `/healthz` `HEALTHCHECK`), `compose.yaml` (`app` bound to `${BPMATE_BIND:-127.0.0.1}:${BPMATE_PORT:-8080}:8080` with `read_only` + `tmpfs`, `dev`, and `test` services), and `.github/workflows/ci.yml` dual-path `docker-smoke` checks.
+  - Verifies multi-stage `Dockerfile` (`toolchain`, `dev`, `test`, `builder` defaulting `ARG VITE_BASE_PATH=/bpmate/`, non-root `nginxinc/nginx-unprivileged:1.27-alpine` `app` copying `/app/dist` to `/usr/share/nginx/html/bpmate` + `/healthz` `HEALTHCHECK`), `compose.yaml` (`app` bound to `${BPMATE_BIND:-127.0.0.1}:${BPMATE_PORT:-6270}:8080` with `read_only` + `tmpfs`, `dev`, and `test` services), and `.github/workflows/ci.yml` dual-path `docker-smoke` checks against `http://127.0.0.1:6270`.
 
 ## 3. Continuous Integration & Deployment (`.github/workflows/ci.yml` & `.github/workflows/deploy.yml`)
 

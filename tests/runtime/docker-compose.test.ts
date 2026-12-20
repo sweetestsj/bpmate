@@ -348,7 +348,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(appService).not.toContain('profiles:');
     expect(appService).toContain('target: app');
     expect(appService).not.toContain('VITE_BASE_PATH:');
-    expect(appService).toContain('${BPMATE_BIND:-127.0.0.1}:${BPMATE_PORT:-8080}:8080');
+    expect(appService).toContain('${BPMATE_BIND:-127.0.0.1}:${BPMATE_PORT:-6270}:8080');
     expect(appService).toContain('read_only: true');
     expect(appService).toContain('/tmp');
     expect(appService).toContain('/var/cache/nginx');
@@ -369,6 +369,7 @@ describe('Tier 3 real-runtime verification: Docker & Docker Compose contracts', 
     expect(ciYaml).toContain('docker-smoke:');
     expect(ciYaml).toContain('docker compose config --quiet');
     expect(ciYaml).toContain('docker compose up -d --build --wait app');
+    expect(ciYaml).toContain('http://127.0.0.1:6270');
     expect(ciYaml).toContain('/healthz');
     expect(ciYaml).toContain("'/bpmate'");
     expect(ciYaml).toContain("'/bpmate/'");
