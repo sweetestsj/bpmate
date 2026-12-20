@@ -476,12 +476,19 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
       !isIhcVisible(effectiveUi.ladder) &&
       isIhcVisible(nextLadder) &&
       activeCase.ihcSlides.length > 0;
+    const stepChanged = nextLadder.step !== effectiveUi.ladder.step;
+    const nextLadderExpanded = !stepChanged
+      ? effectiveUi.ladderExpanded
+      : unlockedIhcNow && nextLadder.step === 3
+        ? effectiveUi.ladderExpanded
+        : true;
     setCaseUiState({
       ...effectiveUi,
       caseId: activeCase.id,
       ladder: nextLadder,
       slideMode: unlockedIhcNow ? 'ihc' : effectiveUi.slideMode,
       ihcIndex: unlockedIhcNow ? 0 : effectiveUi.ihcIndex,
+      ladderExpanded: nextLadderExpanded,
     });
   }, [activeCase, effectiveUi]);
 
@@ -493,12 +500,19 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
         !isIhcVisible(effectiveUi.ladder) &&
         isIhcVisible(nextLadder) &&
         activeCase.ihcSlides.length > 0;
+      const stepChanged = nextLadder.step !== effectiveUi.ladder.step;
+      const nextLadderExpanded = !stepChanged
+        ? effectiveUi.ladderExpanded
+        : unlockedIhcNow && nextLadder.step === 3
+          ? effectiveUi.ladderExpanded
+          : true;
       setCaseUiState({
         ...effectiveUi,
         caseId: activeCase.id,
         ladder: nextLadder,
         slideMode: unlockedIhcNow ? 'ihc' : effectiveUi.slideMode,
         ihcIndex: unlockedIhcNow ? 0 : effectiveUi.ihcIndex,
+        ladderExpanded: nextLadderExpanded,
       });
     },
     [activeCase, effectiveUi],
@@ -607,7 +621,7 @@ export function App({ progressStore, packLoader, baseUrl }: AppProps) {
       >
         <div className="h-12 shrink-0 border-b border-[#2A2D34] bg-[#1A1C20]" />
         <div className="h-9 shrink-0 border-b border-[#2A2D34] bg-[#121316]" />
-        <div className="flex h-[65dvh] shrink-0 items-center justify-center border-b border-[#2A2D34] bg-[#121316]">
+        <div className="flex h-[44dvh] min-h-[200px] max-h-[58dvh] shrink-0 items-center justify-center border-b border-[#2A2D34] bg-[#121316] sm:h-[54dvh] md:h-[60dvh]">
           <div className="h-8 w-8 animate-pulse rounded-full border border-[#2A2D34] bg-[#1A1C20]" />
         </div>
         <div className="flex-1 bg-[#121316]" />

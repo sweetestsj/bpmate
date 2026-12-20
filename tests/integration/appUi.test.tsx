@@ -1453,4 +1453,387 @@ describe('Tier 2 integration: Neutral Darkroom UI & End-to-End Wiring', () => {
     store.dispose();
     loader.dispose();
   });
+
+  it('supports zoomed touch panning across 1-finger drag, 2-finger pinch+pan, 2->1 transition, lostpointercapture, and stale pointer recovery (Issue #21)', async () => {
+    const parseTransform = (raw: string): { x: number; y: number; scale: number } => {
+      const match = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0(?:px)?\)\s*scale\(([-\d.]+)\)/.exec(
+        raw,
+      );
+      expect(match, `Expected translate3d/scale transform, got "${raw}"`).not.toBeNull();
+      return {
+        x: Number(match![1]),
+        y: Number(match![2]),
+        scale: Number(match![3]),
+      };
+    };
+
+    const dispatchLostPointerCapture = (el: HTMLElement, pointerId: number) => {
+      const event = new Event('lostpointercapture', { bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      fireEvent(el, event);
+    };
+
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: makeRichPack('papillary') }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    render(<App progressStore={store} packLoader={loader} baseUrl="/" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img')).toBeInTheDocument();
+    });
+
+    const viewport = screen.getByTestId('slide-viewport');
+    const stageEl = screen.getByTestId('slide-transform-layer');
+    expect(viewport).toHaveStyle({ touchAction: 'none' });
+    expect(stageEl).toHaveClass('pointer-events-none');
+    expect(screen.getByRole('img')).toHaveClass('pointer-events-none');
+
+    // 1) Zoom in via + -> Drag to pan hint visible & non-blocking; 1-finger touch drag translates x and y smoothly
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('2.3×');
+    const hint = screen.getByTestId('zoom-pan-hint');
+    expect(hint).toHaveTextContent('Drag to pan');
+    expect(hint).toHaveClass('pointer-events-none');
+
+    const start1 = parseTransform(stageEl.style.transform);
+    fireEvent.pointerDown(viewport, {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 160,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 245,
+      clientY: 195,
+    });
+    fireEvent.pointerUp(viewport, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 245,
+      clientY: 195,
+    });
+    const afterPan1 = parseTransform(stageEl.style.transform);
+    expect(afterPan1.x - start1.x).toBeCloseTo(45, 1);
+    expect(afterPan1.y - start1.y).toBeCloseTo(35, 1);
+
+    // 2) Reset, then 2-finger pinch with midpoint shift updates BOTH scale AND pan
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    expect(screen.getByTestId('zoom-indicator')).toHaveTextContent('1.0×');
+
+    fireEvent.pointerDown(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 150,
+      clientY: 150,
+    });
+    fireEvent.pointerDown(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 250,
+      clientY: 150,
+    });
+    // Midpoint moves from (200, 150) -> (240, 180) (+40, +30) while distance doubles 100 -> 200
+    // Step pointer 10 outward first so intermediate distance (sqrt(13000) ~= 114.02) stays above MIN_SCALE floor
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 140,
+      clientY: 180,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 340,
+      clientY: 180,
+    });
+    const afterPinchPan = parseTransform(stageEl.style.transform);
+    expect(afterPinchPan.scale).toBeCloseTo(2.0, 2);
+    expect(afterPinchPan.x).toBeLessThan(0);
+    expect(afterPinchPan.y).toBeLessThan(0);
+
+    // Pure 2-finger pan (both fingers shift by -20, -15 with fixed distance=200)
+    fireEvent.pointerMove(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 165,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 320,
+      clientY: 165,
+    });
+    const afterTwoFingerPan = parseTransform(stageEl.style.transform);
+    expect(afterTwoFingerPan.scale).toBeCloseTo(2.0, 2);
+    expect(afterTwoFingerPan.x - afterPinchPan.x).toBeCloseTo(-20, 1);
+    expect(afterTwoFingerPan.y - afterPinchPan.y).toBeCloseTo(-15, 1);
+
+    // 3) Smooth 2 -> 1 finger transition + stale trailing lostpointercapture for lifted pointer 10
+    fireEvent.pointerUp(viewport, {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 165,
+    });
+    dispatchLostPointerCapture(viewport, 10);
+
+    // Continue dragging with remaining finger (pointer 11) -> pans smoothly
+    fireEvent.pointerMove(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 350,
+      clientY: 190,
+    });
+    const afterTransitionPan = parseTransform(stageEl.style.transform);
+    expect(afterTransitionPan.x - afterTwoFingerPan.x).toBeCloseTo(30, 1);
+    expect(afterTransitionPan.y - afterTwoFingerPan.y).toBeCloseTo(25, 1);
+
+    fireEvent.pointerUp(viewport, {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 350,
+      clientY: 190,
+    });
+
+    // 4) lostpointercapture interrupt (no pointerup) must NOT permanently disable single-finger pan
+    fireEvent.pointerDown(viewport, {
+      pointerId: 20,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 150,
+    });
+    dispatchLostPointerCapture(viewport, 20);
+
+    const beforeAfterLost = parseTransform(stageEl.style.transform);
+    fireEvent.pointerDown(viewport, {
+      pointerId: 21,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 220,
+      clientY: 160,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 21,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 135,
+    });
+    fireEvent.pointerUp(viewport, {
+      pointerId: 21,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 135,
+    });
+    const afterRecoveredPan = parseTransform(stageEl.style.transform);
+    expect(afterRecoveredPan.x - beforeAfterLost.x).toBeCloseTo(-40, 1);
+    expect(afterRecoveredPan.y - beforeAfterLost.y).toBeCloseTo(-25, 1);
+
+    // 5) Stale dead pointer (no pointerup/lostpointercapture) is pruned when a new primary touch arrives
+    fireEvent.pointerDown(viewport, {
+      pointerId: 30,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 100,
+      clientY: 100,
+    });
+    const beforePrunePan = parseTransform(stageEl.style.transform);
+    fireEvent.pointerDown(viewport, {
+      pointerId: 31,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 200,
+      clientY: 160,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 31,
+      pointerType: 'touch',
+      clientX: 225,
+      clientY: 180,
+    });
+    fireEvent.pointerUp(viewport, {
+      pointerId: 31,
+      pointerType: 'touch',
+      clientX: 225,
+      clientY: 180,
+    });
+    const afterPrunePan = parseTransform(stageEl.style.transform);
+    expect(afterPrunePan.x - beforePrunePan.x).toBeCloseTo(25, 1);
+    expect(afterPrunePan.y - beforePrunePan.y).toBeCloseTo(20, 1);
+
+    // 6) window blur clears any orphaned active pointer cleanly
+    fireEvent.pointerDown(viewport, {
+      pointerId: 40,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 150,
+      clientY: 150,
+    });
+    fireEvent.blur(window);
+    const beforeBlurPan = parseTransform(stageEl.style.transform);
+    fireEvent.pointerDown(viewport, {
+      pointerId: 41,
+      pointerType: 'touch',
+      isPrimary: false,
+      clientX: 200,
+      clientY: 160,
+    });
+    fireEvent.pointerMove(viewport, {
+      pointerId: 41,
+      pointerType: 'touch',
+      clientX: 215,
+      clientY: 170,
+    });
+    fireEvent.pointerUp(viewport, {
+      pointerId: 41,
+      pointerType: 'touch',
+      clientX: 215,
+      clientY: 170,
+    });
+    const afterBlurPan = parseTransform(stageEl.style.transform);
+    expect(afterBlurPan.x - beforeBlurPan.x).toBeCloseTo(15, 1);
+    expect(afterBlurPan.y - beforeBlurPan.y).toBeCloseTo(10, 1);
+
+    store.dispose();
+    loader.dispose();
+  });
+
+  it('auto-expands Sign-Out Ladder on Steps 1/2/4, preserves collapsed state on Step 3 with IHC slides, stays collapsible, and preserves hidden-IHC invariants (Issue #21)', async () => {
+    const idb = new IDBFactory();
+    const store = createProgressStore({
+      indexedDB: idb,
+      createBroadcastChannel: null,
+    });
+    await store.hydrate();
+    await store.updateSettings({ activeCategory: 'papillary', difficultyFilter: 'all' });
+
+    const pack = makeRichPack('papillary');
+    // Second case has no IHC slides to verify Step 3 auto-expands when displaying H&E-only text
+    pack.cases[1]!.ihcSlides = [];
+
+    const loader = createPackLoader({
+      fetch: createPackFetch({ papillary: pack }),
+      caches: createInMemoryCacheStorage(),
+      baseUrl: '/',
+    });
+
+    const { container } = render(
+      <App progressStore={store} packLoader={loader} baseUrl="/" />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-01');
+    });
+
+    const viewerRoot = screen.getByTestId('slide-viewer-root');
+
+    // Starts collapsed so slide gets adaptive mobile height h-[44dvh]
+    expect(screen.getByRole('button', { name: 'Expand Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(viewerRoot).toHaveClass('h-[44dvh]');
+    expect(container.innerHTML).not.toContain('p63');
+    expect(container.innerHTML).not.toContain('Intraductal papilloma');
+
+    // Step 1 via Reveal Next Step -> auto-expands ladder (viewer shifts to h-[28dvh])
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal Next Step' }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 1/4');
+    expect(screen.getByRole('button', { name: 'Collapse Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(viewerRoot).toHaveClass('h-[28dvh]');
+    expect(container.innerHTML).not.toContain('p63');
+    expect(container.innerHTML).not.toContain('Intraductal papilloma');
+
+    // Manual Collapse Panel works
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Panel' }));
+    expect(screen.getByRole('button', { name: 'Expand Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(viewerRoot).toHaveClass('h-[44dvh]');
+
+    // Step 2 via Reveal Next Step -> auto-expands again; IHC & diagnosis still absent
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal Next Step' }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 2/4');
+    expect(screen.getByRole('button', { name: 'Collapse Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(container.innerHTML).not.toContain('p63');
+    expect(container.innerHTML).not.toContain('Intraductal papilloma');
+
+    // Collapse manually, then unlock Step 3 on case WITH ihcSlides -> stays collapsed so IHC slide stays prominent
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal Next Step' }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 3/4');
+    expect(screen.getByRole('button', { name: 'Expand Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(viewerRoot).toHaveClass('h-[44dvh]');
+    expect(screen.getByTestId('active-slide-badge')).toHaveTextContent('IHC · p63');
+    expect(screen.getByRole('tab', { name: 'p63' })).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain('Intraductal papilloma');
+
+    // Step 4 via Reveal Next Step -> auto-expands so diagnosis & pearls are immediately readable
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal Next Step' }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 4/4');
+    expect(screen.getByRole('button', { name: 'Collapse Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(viewerRoot).toHaveClass('h-[28dvh]');
+    expect(screen.getByTestId('final-diagnosis-text')).toHaveTextContent(
+      'Intraductal papilloma (pap-01)',
+    );
+
+    // Still collapsible after Step 4
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Panel' }));
+    expect(screen.getByRole('button', { name: 'Expand Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    // Navigate to case 2 (no ihcSlides) -> unlocking Step 3 directly auto-expands so text note is readable
+    fireEvent.click(screen.getByRole('button', { name: 'Next case' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('clinical-stem-text')).toHaveTextContent('pap-02');
+    });
+    expect(screen.getByRole('button', { name: 'Expand Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Order IHC/i }));
+    expect(screen.getByTestId('ladder-step-badge')).toHaveTextContent('Step 3/4');
+    expect(screen.getByRole('button', { name: 'Collapse Panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(container.innerHTML).not.toContain('Encapsulated papillary carcinoma');
+
+    store.dispose();
+    loader.dispose();
+  });
 });

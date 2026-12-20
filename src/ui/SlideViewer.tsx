@@ -116,6 +116,7 @@ export function SlideViewer({
 
   const activePointersRef = useRef<Map<number, ViewportPoint>>(new Map());
   const pinchDistanceRef = useRef<number | null>(null);
+  const pinchMidpointRef = useRef<ViewportPoint | null>(null);
   const swipeTrackRef = useRef<{
     pointerId: number;
     startX: number;
@@ -123,6 +124,7 @@ export function SlideViewer({
     lastX: number;
     lastY: number;
     maxMovedSq: number;
+    fromPinch?: boolean;
   } | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const lastTouchDoubleTapTsRef = useRef<number>(-1000);
@@ -163,8 +165,15 @@ export function SlideViewer({
   const canInteractWithImage = Boolean(
     currentSlide && !hasImageError && emptyReason === null,
   );
-  const isZoomed = canInteractWithImage && displayScale > MIN_SCALE + 0.01;
+  const isZoomed = canInteractWithImage && displayScale > MIN_SCALE + 0.001;
   const showAttribution = Boolean(currentSlide && attributionOpenKey === slideStageKey);
+
+  const clearActivePointers = useCallback(() => {
+    activePointersRef.current.clear();
+    pinchDistanceRef.current = null;
+    pinchMidpointRef.current = null;
+    swipeTrackRef.current = null;
+  }, []);
 
   const getViewportSize = useCallback((): ViewportSize => {
     const el = viewportRef.current;
@@ -182,7 +191,7 @@ export function SlideViewer({
       typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : 800;
     const fallbackHeight =
       typeof window !== 'undefined' && window.innerHeight > 0
-        ? Math.max(200, Math.round(window.innerHeight * 0.65))
+        ? Math.max(200, Math.round(window.innerHeight * 0.44))
         : 500;
     return { width: fallbackWidth, height: fallbackHeight };
   }, []);
@@ -215,8 +224,11 @@ export function SlideViewer({
     [getViewportSize, zoomStore],
   );
 
-  // Reset transform, DOM style, and zoom badge/cursor synchronously before paint on slide switches or image retries
+  // Reset transform, pointer tracking, DOM style, and zoom badge/cursor synchronously before paint on slide switches or image retries
   useLayoutEffect(() => {
+    clearActivePointers();
+    lastTapRef.current = null;
+
     const identity = createViewportTransform();
     const sig = transformSignature(identity);
     transformRef.current = identity;
@@ -237,7 +249,28 @@ export function SlideViewer({
       appliedNodeRef.current = stageEl;
     }
     zoomStore.setScale(MIN_SCALE);
-  }, [slideStageKey, canInteractWithImage, resolvedSlideUrl, zoomStore]);
+  }, [
+    slideStageKey,
+    canInteractWithImage,
+    resolvedSlideUrl,
+    zoomStore,
+    clearActivePointers,
+  ]);
+
+  // Clear active touch/pointer state if the window loses focus or tab goes hidden
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        clearActivePointers();
+      }
+    };
+    window.addEventListener('blur', clearActivePointers);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', clearActivePointers);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [clearActivePointers]);
 
   // Keep pan/scale clamped when viewport container resizes
   useEffect(() => {
@@ -388,6 +421,15 @@ export function SlideViewer({
       if (!canInteractWithImage) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
+      // A new primary touch cannot coexist with leftover dead touch IDs
+      if (
+        e.isPrimary &&
+        e.pointerType === 'touch' &&
+        activePointersRef.current.size > 0
+      ) {
+        clearActivePointers();
+      }
+
       const pt = toLocalPoint(e.clientX, e.clientY);
       activePointersRef.current.set(e.pointerId, pt);
 
@@ -399,6 +441,7 @@ export function SlideViewer({
 
       if (activePointersRef.current.size === 1) {
         pinchDistanceRef.current = null;
+        pinchMidpointRef.current = null;
         swipeTrackRef.current = {
           pointerId: e.pointerId,
           startX: pt.x,
@@ -409,16 +452,25 @@ export function SlideViewer({
         };
       } else if (activePointersRef.current.size === 2) {
         swipeTrackRef.current = null;
+        lastTapRef.current = null;
         const pts = [...activePointersRef.current.values()];
         const p1 = pts[0];
         const p2 = pts[1];
-        if (p1 && p2) {
-          const geom = getPinchGeometry(p1, p2);
-          pinchDistanceRef.current = geom && geom.distance >= 4 ? geom.distance : null;
+        const geom = p1 && p2 ? getPinchGeometry(p1, p2) : null;
+        if (geom && geom.distance >= 4) {
+          pinchDistanceRef.current = geom.distance;
+          pinchMidpointRef.current = geom.midpoint;
+        } else {
+          pinchDistanceRef.current = null;
+          pinchMidpointRef.current = null;
         }
+      } else {
+        swipeTrackRef.current = null;
+        pinchDistanceRef.current = null;
+        pinchMidpointRef.current = null;
       }
     },
-    [canInteractWithImage, toLocalPoint],
+    [canInteractWithImage, clearActivePointers, toLocalPoint],
   );
 
   const handlePointerMove = useCallback(
@@ -438,19 +490,24 @@ export function SlideViewer({
           const geom = getPinchGeometry(p1, p2);
           if (geom && geom.distance >= 4) {
             const prevDist = pinchDistanceRef.current;
-            if (prevDist && prevDist >= 4) {
+            const prevMid = pinchMidpointRef.current;
+            if (prevDist && prevDist >= 4 && prevMid) {
               const viewport = getViewportSize();
               const current = transformRef.current;
               const ratio = geom.distance / prevDist;
+              const midDx = geom.midpoint.x - prevMid.x;
+              const midDy = geom.midpoint.y - prevMid.y;
               const zoomed = zoomAtPoint(
                 current,
                 current.scale * ratio,
                 geom.midpoint,
                 viewport,
               );
-              applyTransform(zoomed);
+              const pannedAndZoomed = panBy(zoomed, midDx, midDy, viewport);
+              applyTransform(pannedAndZoomed);
             }
             pinchDistanceRef.current = geom.distance;
+            pinchMidpointRef.current = geom.midpoint;
           }
         }
         return;
@@ -472,7 +529,7 @@ export function SlideViewer({
           }
         }
 
-        if (transformRef.current.scale > MIN_SCALE + 0.01) {
+        if (transformRef.current.scale > MIN_SCALE + 0.001) {
           const panned = panBy(transformRef.current, dx, dy, getViewportSize());
           applyTransform(panned);
         }
@@ -484,7 +541,7 @@ export function SlideViewer({
   const finishPointer = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
       const tracker = swipeTrackRef.current;
-      activePointersRef.current.delete(e.pointerId);
+      const hadPointer = activePointersRef.current.delete(e.pointerId);
 
       try {
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
@@ -494,21 +551,59 @@ export function SlideViewer({
         // Ignore synthetic event environments
       }
 
-      if (activePointersRef.current.size < 2) {
+      if (!hadPointer) {
+        return;
+      }
+
+      const remaining = activePointersRef.current.size;
+      if (remaining < 2) {
         pinchDistanceRef.current = null;
+        pinchMidpointRef.current = null;
+      }
+
+      if (remaining === 2) {
+        const pts = [...activePointersRef.current.values()];
+        const p1 = pts[0];
+        const p2 = pts[1];
+        const geom = p1 && p2 ? getPinchGeometry(p1, p2) : null;
+        if (geom && geom.distance >= 4) {
+          pinchDistanceRef.current = geom.distance;
+          pinchMidpointRef.current = geom.midpoint;
+        }
+        return;
+      }
+
+      // Smooth 2 -> 1 finger transition: re-initialize pan tracker with the remaining finger
+      if (remaining === 1) {
+        const nextEntry = activePointersRef.current.entries().next().value;
+        if (nextEntry) {
+          const [remainingId, remainingPt] = nextEntry;
+          swipeTrackRef.current = {
+            pointerId: remainingId,
+            startX: remainingPt.x,
+            startY: remainingPt.y,
+            lastX: remainingPt.x,
+            lastY: remainingPt.y,
+            maxMovedSq: 0,
+            fromPinch: true,
+          };
+        }
+        lastTapRef.current = null;
+        return;
       }
 
       if (
         canInteractWithImage &&
         !cancelled &&
         tracker &&
+        !tracker.fromPinch &&
         tracker.pointerId === e.pointerId
       ) {
         const totalDx = tracker.lastX - tracker.startX;
         const totalDy = tracker.lastY - tracker.startY;
 
         if (
-          transformRef.current.scale <= MIN_SCALE + 0.01 &&
+          transformRef.current.scale <= MIN_SCALE + 0.001 &&
           Math.abs(totalDx) >= SWIPE_THRESHOLD_PX &&
           Math.abs(totalDx) > Math.abs(totalDy) * 1.5
         ) {
@@ -628,8 +723,8 @@ export function SlideViewer({
   const containerSizeClass = isFullscreen
     ? 'fixed inset-0 z-50 h-dvh w-screen'
     : ladderExpanded
-      ? 'relative h-[38dvh] min-h-[200px] max-h-[45dvh] shrink-0'
-      : 'relative h-[65dvh] min-h-[220px] max-h-[70dvh] shrink-0';
+      ? 'relative h-[28dvh] min-h-[150px] max-h-[38dvh] sm:h-[36dvh] shrink-0'
+      : 'relative h-[44dvh] min-h-[200px] max-h-[58dvh] sm:h-[54dvh] md:h-[60dvh] shrink-0';
 
   const activePowerLabel = showingIhc
     ? `IHC · ${activeIhcSlide?.stain ?? 'IHC'}`
@@ -657,6 +752,7 @@ export function SlideViewer({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
+        onLostPointerCapture={(e) => finishPointer(e, true)}
         onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}
         style={{ touchAction: 'none' }}
@@ -773,7 +869,7 @@ export function SlideViewer({
             ref={stageRef}
             data-testid="slide-transform-layer"
             style={{ transformOrigin: '0 0' }}
-            className="h-full w-full will-change-transform"
+            className="pointer-events-none h-full w-full will-change-transform"
           >
             <img
               key={`${resolvedSlideUrl}:${retryAttempt}`}
@@ -799,14 +895,14 @@ export function SlideViewer({
       {/* Non-blocking HUD overlay container */}
       <div
         data-testid="slide-hud-overlay"
-        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-3"
+        className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2 sm:p-3"
       >
         {/* Top HUD row */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 sm:gap-1.5">
             <span
               data-testid="active-slide-badge"
-              className="inline-flex h-7 items-center rounded-md border border-[#2A2D34] bg-[#1A1C20]/90 px-2.5 text-xs font-medium text-[#E5E7EB] backdrop-blur-xs"
+              className="inline-flex h-7 items-center rounded-md border border-[#2A2D34] bg-[#1A1C20]/90 px-2 text-[11px] font-medium whitespace-nowrap text-[#E5E7EB] backdrop-blur-xs sm:px-2.5 sm:text-xs"
             >
               {activePowerLabel}
             </span>
@@ -963,11 +1059,18 @@ export function SlideViewer({
             </div>
           )}
 
-          {canInteractWithImage && !isZoomed && heSlides.length > 1 && (
-            <span className="hidden rounded border border-[#2A2D34] bg-[#1A1C20]/80 px-2 py-1 text-[11px] text-[#9CA3AF] sm:inline-block">
+          {canInteractWithImage && isZoomed ? (
+            <span
+              data-testid="zoom-pan-hint"
+              className="pointer-events-none inline-flex items-center rounded border border-[#2A2D34] bg-[#1A1C20]/85 px-2 py-1 text-[11px] whitespace-nowrap text-[#9CA3AF] backdrop-blur-xs"
+            >
+              Drag to pan
+            </span>
+          ) : canInteractWithImage && !isZoomed && heSlides.length > 1 ? (
+            <span className="pointer-events-none hidden rounded border border-[#2A2D34] bg-[#1A1C20]/80 px-2 py-1 text-[11px] text-[#9CA3AF] sm:inline-block">
               Double-tap / pinch to zoom · ←/→ switch power
             </span>
-          )}
+          ) : null}
         </div>
       </div>
     </section>
